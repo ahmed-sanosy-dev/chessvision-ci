@@ -176,7 +176,9 @@ class CaptureReadTest {
         var bestCorrect = 0
         for ((fen, set, cell) in scenarios) {
             openBoardLab(fen, set, cell)
-            boardRect()?.let { setManualCorners(it) }
+            val rect = boardRect()
+            android.util.Log.i("CVTEST", "boardRect=${rect?.joinToString(",") ?: "null"}")
+            if (rect != null) setManualCorners(rect) else dumpUi("no-rect")
             if (!startChessVisionAndCapture()) {
                 report.append("capture never started for $fen\n")
                 continue
