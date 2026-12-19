@@ -195,6 +195,14 @@ class CaptureReadTest {
             android.util.Log.i("CVTEST", "scenario done set=$set correct=$correct/64")
             bringAppToFront()
             tapAny("Stop capture")
+            // Wait until the service really stopped, otherwise the next scenario taps a button
+            // labelled "Stop capture" and never starts a new session.
+            val stopDeadline = System.currentTimeMillis() + 15_000
+            val containerForStop = (context as ChessVisionApp).container
+            while (System.currentTimeMillis() < stopDeadline && containerForStop.visionState.capture.value.active) {
+                tapAny("Stop capture")
+                Thread.sleep(500)
+            }
         }
         val evidence = File(context.getExternalFilesDir(null), "capture-read-report.txt")
         runCatching { evidence.writeText(report.toString()) }
