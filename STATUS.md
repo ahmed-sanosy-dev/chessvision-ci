@@ -350,3 +350,14 @@ Letting the reader pick the grid's phase by the chess legality score it already 
 raised detection to 95.0% but dropped frames at >=60/64 to 0/60: shifting a board by one whole
 square produces another *legal-looking* position (pawns stay off the back rank), so legality cannot
 tell a one-cell shift from the truth. Reverted; tree back at 89.3% / 39.1 / 25-of-150.
+
+### Widening the outside window to 1.2 cells: measured worse, reverted
+The idea was that a one-cell-shifted candidate still has board squares just outside it. Measured:
+detection 89.3% -> 78.0%, mean 39.1 -> 35.4. Reverted. Best measured state stays:
+**89.3% detection · 39.1 of 64 correct (24.9 wrong) · 25 of 150 frames at >=60/64**, commit 679e30e.
+
+Geometry attempts so far, all measured, only two kept (ramp start + relaxed grid fallback; nine-line
+least-squares fit; inside/outside phase score; border-contrast tie-break). The phase still slips a
+whole cell on ~28% of frames. What has NOT been tried: locating the board's outer boundary as a
+rectangle first (strong straight edges) and deriving the grid from it, instead of scoring candidate
+squares by their interior pattern at all.
