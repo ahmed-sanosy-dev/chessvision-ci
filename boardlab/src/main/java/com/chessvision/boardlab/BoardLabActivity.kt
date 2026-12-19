@@ -71,7 +71,8 @@ class BoardLabActivity : Activity() {
             false
         }
         setContentView(root)
-        updateStatus()
+        root.post { updateStatus() }
+        board.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateStatus() }
     }
 
     private fun countTap() {
@@ -80,7 +81,10 @@ class BoardLabActivity : Activity() {
     }
 
     private fun updateStatus() {
-        status.text = "FEN=${board.fen} SET=${board.setPrefix} TAPS=$taps"
+        val loc = IntArray(2)
+        board.getLocationOnScreen(loc)
+        status.text = "FEN=${board.fen} SET=${board.setPrefix} TAPS=$taps " +
+            "RECT=${loc[0]},${loc[1]},${loc[0] + board.width},${loc[1] + board.height}"
     }
 
     private fun dp(v: Int): Int =

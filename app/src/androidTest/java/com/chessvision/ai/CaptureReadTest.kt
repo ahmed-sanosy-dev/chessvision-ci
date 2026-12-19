@@ -85,6 +85,23 @@ class CaptureReadTest {
         Thread.sleep(800)
     }
 
+    /** Reads "RECT=l,t,r,b" that BoardLab prints in its status line. */
+    private fun boardRect(): IntArray? {
+        val node = device.findObject(By.textContains("RECT="))
+        val text = node?.text ?: return null
+        val part = text.substringAfter("RECT=", "").substringBefore(' ').split(',')
+        if (part.size != 4) return null
+        return part.mapNotNull { it.trim().toIntOrNull() }.toIntArray().takeIf { it.size == 4 }
+    }
+
+    /** Sets the app's manual corners to the board's exact rectangle (the reader's own calibration). */
+    private fun setManualCorners(rect: IntArray) {
+        val quad = "${rect[0]},${rect[1]},${rect[2]},${rect[1]},${rect[2]},${rect[3]},${rect[0]},${rect[3]}"
+        val app = context as ChessVisionApp
+        app.container.settings.update { it.copy(manualQuad = quad) }
+        android.util.Log.i("CVTEST", "manual corners = $quad")
+    }
+
     private fun openBoardLab(fen: String, set: String, cellDp: Int) {
         val intent = Intent().apply {
             setClassName("com.chessvision.boardlab", "com.chessvision.boardlab.BoardLabActivity")
@@ -159,6 +176,7 @@ class CaptureReadTest {
         var bestCorrect = 0
         for ((fen, set, cell) in scenarios) {
             openBoardLab(fen, set, cell)
+            boardRect()?.let { setManualCorners(it) }
             if (!startChessVisionAndCapture()) {
                 report.append("capture never started for $fen\n")
                 continue
