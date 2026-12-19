@@ -326,3 +326,21 @@ rebuilds the quad from the fit. Measured on the same 60-image slice:
 Still short of shippable. Size is right on 74.5% of detected frames; the next lever is the spacing
 fit (pieces on the outer lines still drag it) and then the classification gap that the oracle run
 showed (57.4 of 64 with a perfect grid).
+
+## 19 Dec 23:28 — phase tie-break on outer-border contrast: +4 points of detection
+Added `borderContrast` to the phase score (`(inside - outside) + 0.6 * border`), measured on 150:
+
+| metric | before | after |
+|---|---|---|
+| detection | 85.3% | **89.3%** |
+| mean correct | 38.1 of 64 | **39.1 of 64** |
+| phase correct | 71.4% | 71.9% |
+| frames >=60/64 | 25/150 | 25/150 |
+
+Two frames out of four are now pixel-exact (quad 403.5/1064.6 vs true 404/1067; 235.5/1499.5 vs
+236/1500). The remaining failures are one-cell phase slips (dy=+38 on a 44 px cell) and one
+half-size hit (231 px vs a 463 px board).
+
+**Next (not tried yet):** let the reader choose between the top phase candidates by the chess
+legality score it already computes for rotation. Geometry that produces an illegal position loses,
+which is a much stronger signal than any luma statistic. Cost: ~4x per frame (~400 ms at 1 fps).
