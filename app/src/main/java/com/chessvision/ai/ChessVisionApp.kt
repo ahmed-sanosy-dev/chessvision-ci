@@ -57,6 +57,12 @@ class AppContainer(application: Application) {
     init {
         scope.launch {
             runCatching {
+                application.assets.open(com.chessvision.ai.core.vision.SyntheticTemplates.ASSET)
+                    .use { com.chessvision.ai.core.vision.SyntheticTemplates.load(it.readBytes()) }
+            }
+        }
+        scope.launch {
+            runCatching {
                 val stored = database.templates().load()
                 if (stored != null) templateBank = TemplateBank.decode(stored.payload)
             }
