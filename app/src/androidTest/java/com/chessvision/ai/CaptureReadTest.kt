@@ -70,6 +70,22 @@ class CaptureReadTest {
         return false
     }
 
+    /** Saves the exact frame the app recognised, so a wrong read can be seen, not guessed. */
+    private fun saveCapturedFrame(tag: String) {
+        runCatching {
+            val preview = (context as ChessVisionApp).container.visionState.previewFlow.value ?: return
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                preview.argb, preview.width, preview.height, android.graphics.Bitmap.Config.ARGB_8888
+            )
+            val dir = java.io.File("/sdcard/chessvision-evidence")
+            dir.mkdirs()
+            java.io.FileOutputStream(java.io.File(dir, "frame-$tag.png")).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+            android.util.Log.i("CVTEST", "saved frame $tag ${preview.width}x${preview.height}")
+        }
+    }
+
     /** Leaves the current UI on disk so a failed run explains itself. */
     private fun dumpUi(tag: String) {
         shell("mkdir -p /sdcard/chessvision-evidence")
@@ -196,6 +212,7 @@ class CaptureReadTest {
                 }
                 Thread.sleep(1000)
             }
+            saveCapturedFrame(if (fen == startFen) "start" else "mid")
             val expected = fen.substringBefore(' ')
             val actual = got?.substringBefore(' ')
             var correct = 0
