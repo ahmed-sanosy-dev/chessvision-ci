@@ -37,6 +37,19 @@ class CaptureReadTest {
         device = UiDevice.getInstance(instrumentation)
         shell("pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS")
         shell("appops set com.chessvision.ai.debug SYSTEM_ALERT_WINDOW allow")
+        // Put the app straight into a usable state: the first-run notice, the setup guide and the
+        // overlay permission detour are real UI, but they are not what this test measures, and the
+        // overlay detour actually opened the system Settings screen during the previous run.
+        runCatching {
+            val app = context as ChessVisionApp
+            app.container.settings.update {
+                it.copy(
+                    overlayEnabled = false,
+                    reviewModeAcknowledged = true,
+                    setupStep = 5,
+                )
+            }
+        }
         device.pressHome()
     }
 
@@ -55,6 +68,13 @@ class CaptureReadTest {
             }
         }
         return false
+    }
+
+    /** Leaves the current UI on disk so a failed run explains itself. */
+    private fun dumpUi(tag: String) {
+        shell("mkdir -p /sdcard/chessvision-evidence")
+        shell("uiautomator dump /sdcard/chessvision-evidence/ui-$tag.xml")
+        shell("screencap -p /sdcard/chessvision-evidence/screen-$tag.png")
     }
 
     private fun openBoardLab(fen: String, set: String, cellDp: Int) {
@@ -83,10 +103,15 @@ class CaptureReadTest {
         tapAny("Skip")
         Thread.sleep(500)
         val tapped = tapAny("Start capture", "Start capture ")
-        if (!tapped) return false
+        if (!tapped) {
+            dumpUi("no-start-capture")
+            return false
+        }
         Thread.sleep(1500)
         // MediaProjection consent, wording varies by platform version.
-        return tapAny("Start now", "Allow", "Entire screen", "Start")
+        val consented = tapAny("Start now", "Allow", "Entire screen", "Start")
+        if (!consented) dumpUi("no-consent")
+        return consented
     }
 
     @Test
