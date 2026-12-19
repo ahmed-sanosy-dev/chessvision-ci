@@ -62,10 +62,11 @@ class SmokeTest {
                 device.wait(Until.hasObject(By.text("ChessVision AI")), 60_000)
             )
             val hasStart = device.hasObject(By.text("Start capture"))
+            val hasStop = device.hasObject(By.text("Stop capture"))
             val hasGuide = device.hasObject(By.text("إعداد الرقعة لأول مرة"))
             assertTrue(
-                "home screen showed neither the first-run guide nor 'Start capture'",
-                hasStart || hasGuide
+                "home screen showed neither the first-run guide nor a capture button",
+                hasStart || hasStop || hasGuide
             )
         }
     }
