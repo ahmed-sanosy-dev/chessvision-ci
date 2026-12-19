@@ -344,3 +344,9 @@ half-size hit (231 px vs a 463 px board).
 **Next (not tried yet):** let the reader choose between the top phase candidates by the chess
 legality score it already computes for rotation. Geometry that produces an illegal position loses,
 which is a much stronger signal than any luma statistic. Cost: ~4x per frame (~400 ms at 1 fps).
+
+### Phase-by-legality: tried, measured, reverted
+Letting the reader pick the grid's phase by the chess legality score it already uses for rotation
+raised detection to 95.0% but dropped frames at >=60/64 to 0/60: shifting a board by one whole
+square produces another *legal-looking* position (pawns stay off the back rank), so legality cannot
+tell a one-cell shift from the truth. Reverted; tree back at 89.3% / 39.1 / 25-of-150.
