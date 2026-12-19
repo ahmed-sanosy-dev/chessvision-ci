@@ -77,9 +77,10 @@ object BoardDetector {
         // the true border that strip is page background, flat; one cell in, the same strip is the
         // board's own alternating squares. The phase is chosen on that flatness.
         quad = disambiguate(image, quad)
-        // Sub-cell edge refinement after the phase is settled: the phase search moves in whole
-        // cells, so the edges still need snapping onto the board's own lines.
-        quad = refine(image, quad)
+        // The phase is settled; now place the whole grid. Fitting the nine line positions together
+        // (offset and spacing by least squares) is what gets the edges to sub-pixel: moving each
+        // edge on its own is thrown off by pieces sitting on the outer lines.
+        quad = fitGrid(image, quad) ?: refine(image, quad)
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
@@ -333,6 +334,105 @@ object BoardDetector {
         edge(quad.x0, quad.y0, quad.x3, quad.y3, -1f, 0f)
         edge(quad.x1, quad.y1, quad.x2, quad.y2, 1f, 0f)
         return if (count > 0) total / count else Float.MAX_VALUE
+    }
+
+    /**
+     * Fits the nine grid lines of each axis together and rebuilds the quad from the fit.
+     *
+     * Each line is located by the peak of the gradient profile within +/-0.45 cell of where the
+     * current grid says it should be, interpolated parabolically. The nine positions are then fitted
+     * as `offset + k * spacing` by least squares, dropping the worst outlier once (a piece or a
+     * highlight sitting on a line). The spacing falls out of the fit, so the board's size stops
+     * depending on the coarse search's size step.
+     */
+    private fun fitGrid(image: LumaImage, quad: BoardQuad): BoardQuad? {
+        val cell = quad.sideEstimate / 8f
+        if (cell < 4f) return null
+        val fx = fitAxis(image, quad, vertical = true) ?: return null
+        val fy = fitAxis(image, quad, vertical = false) ?: return null
+        val (ax, bx) = fx
+        val (ay, by) = fy
+        if (bx < cell * 0.6f || bx > cell * 1.6f) return null
+        if (by < cell * 0.6f || by > cell * 1.6f) return null
+        val x0 = ax
+        val y0 = ay
+        val x1 = ax + 8 * bx
+        val y1 = ay + 8 * by
+        if (x0 < 1f || y0 < 1f || x1 >= image.width - 1 || y1 >= image.height - 1) return null
+        return BoardQuad(x0, y0, x1, y0, x1, y1, x0, y1)
+    }
+
+    /** (offset, spacing) of the nine lines on one axis, or null when the fit is not sane. */
+    private fun fitAxis(image: LumaImage, quad: BoardQuad, vertical: Boolean): Pair<Float, Float>? {
+        val cell = quad.sideEstimate / 8f
+        val origin = if (vertical) quad.x0 else quad.y0
+        val end = if (vertical) quad.x2 else quad.y2
+        val bandFrom = if (vertical) (quad.y0 + cell * 0.2f).toInt() else (quad.x0 + cell * 0.2f).toInt()
+        val bandTo = if (vertical) (quad.y3 - cell * 0.2f).toInt() else (quad.x1 - cell * 0.2f).toInt()
+        if (bandTo - bandFrom < 4) return null
+
+        fun energy(at: Int): Float {
+            var acc = 0f
+            var n = 0
+            for (t in bandFrom..bandTo) {
+                val a = if (vertical) image.at(at + 1, t) else image.at(t, at + 1)
+                val b = if (vertical) image.at(at - 1, t) else image.at(t, at - 1)
+                acc += abs(a - b)
+                n++
+            }
+            return if (n > 0) acc / n else 0f
+        }
+
+        val spacing = (end - origin) / 8f
+        if (spacing < 2f) return null
+        val window = max(2, (spacing * 0.45f).toInt())
+        val positions = FloatArray(9)
+        for (k in 0..8) {
+            val expected = origin + k * spacing
+            val from = (expected - window).toInt().coerceAtLeast(1)
+            val to = (expected + window).toInt().coerceAtMost((if (vertical) image.width else image.height) - 2)
+            var bestIndex = expected.toInt()
+            var bestScore = -1f
+            for (i in from..to) {
+                val e = energy(i)
+                if (e > bestScore) { bestScore = e; bestIndex = i }
+            }
+            if (bestScore <= 0f) return null
+            val l = energy(bestIndex - 1)
+            val r = energy(bestIndex + 1)
+            val denom = l - 2 * bestScore + r
+            val delta = if (abs(denom) < 1e-3f) 0f else 0.5f * (l - r) / denom
+            positions[k] = bestIndex + delta.coerceIn(-0.5f, 0.5f)
+        }
+
+        fun leastSquares(values: FloatArray, indices: List<Int>): Pair<Float, Float> {
+            val n = indices.size.toFloat()
+            var sumK = 0f; var sumP = 0f; var sumKK = 0f; var sumKP = 0f
+            for (i in indices) {
+                val k = i.toFloat()
+                sumK += k; sumP += values[i]; sumKK += k * k; sumKP += k * values[i]
+            }
+            val denom = n * sumKK - sumK * sumK
+            if (abs(denom) < 1e-4f) return values[0] to ((values[8] - values[0]) / 8f)
+            val b = (n * sumKP - sumK * sumP) / denom
+            val a = (sumP - b * sumK) / n
+            return a to b
+        }
+
+        var indices = (0..8).toList()
+        var fit = leastSquares(positions, indices)
+        var worst = -1
+        var worstResidual = 0f
+        for (i in 0..8) {
+            val predicted = fit.first + fit.second * i
+            val residual = abs(positions[i] - predicted)
+            if (residual > worstResidual) { worstResidual = residual; worst = i }
+        }
+        if (worst != -1 && worstResidual > spacing * 0.25f && indices.size > 5) {
+            indices = indices.filter { it != worst }
+            fit = leastSquares(positions, indices)
+        }
+        return fit
     }
 
     /** Mean luma of the light and dark squares, used later as the "empty cell" reference. */
