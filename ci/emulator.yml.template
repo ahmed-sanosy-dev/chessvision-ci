@@ -10,7 +10,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -37,6 +37,7 @@ jobs:
             :app:assembleDebug :boardlab:assembleDebug
 
       - name: Instrumented tests on a real emulator
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -48,19 +49,24 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
           disable-animations: true
           script: |
+            set -x
+            adb devices -l
             adb shell getprop ro.product.cpu.abi
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r boardlab/build/outputs/apk/debug/boardlab-debug.apk
-            ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
+            adb shell getprop sys.boot_completed
+            timeout 180 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+            timeout 120 adb install -r -t boardlab/build/outputs/apk/debug/boardlab-debug.apk
+            adb shell pm list packages | grep chessvision
+            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
 
       - name: Pull emulator screenshots and logs
         if: always()
         run: |
-          mkdir -p artifacts || true
-          adb exec-out screencap -p > artifacts/final-screen.png 2>/dev/null || true
-          adb logcat -d > artifacts/logcat.txt 2>/dev/null || true
-          adb shell ls /sdcard/chessvision-evidence 2>/dev/null || true
-          adb pull /sdcard/chessvision-evidence artifacts/evidence 2>/dev/null || true
+          mkdir -p artifacts
+          timeout 30 adb exec-out screencap -p > artifacts/final-screen.png || true
+          timeout 30 adb logcat -d > artifacts/logcat.txt || true
+          timeout 30 adb shell ls /sdcard/chessvision-evidence > artifacts/evidence-list.txt || true
+          timeout 30 adb pull /sdcard/chessvision-evidence artifacts/evidence || true
+          ls -la artifacts || true
 
       - uses: actions/upload-artifact@v4
         if: always()
