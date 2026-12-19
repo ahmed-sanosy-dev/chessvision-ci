@@ -310,3 +310,19 @@ baseline above):
 Next: fit the nine line positions as a whole (peak positions with parabolic interpolation, then a
 least-squares fit of offset+spacing with outlier rejection), and keep the border/colour sanity check
 that is currently rejecting frames when the edges move.
+
+## 19 Dec 21:32 — fitGrid: nine-line least-squares fit. Measured gain.
+`fitGrid` locates each of the nine lines per axis (parabolic peak within +/-0.45 cell of the
+expected position), then fits `offset + k*spacing` by least squares with one outlier dropped, and
+rebuilds the quad from the fit. Measured on the same 60-image slice:
+
+| metric | before | after |
+|---|---|---|
+| detection | 80.0% | **91.7%** |
+| mean correct | 34.0 of 64 | **41.5 of 64** (22.5 wrong) |
+| phase correct | 62.5% | 73.2% |
+| frames >=60/64 | 10/60 | 10/60 |
+
+Still short of shippable. Size is right on 74.5% of detected frames; the next lever is the spacing
+fit (pieces on the outer lines still drag it) and then the classification gap that the oracle run
+showed (57.4 of 64 with a perfect grid).
