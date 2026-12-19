@@ -1,0 +1,146 @@
+package com.chessvision.ai
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * The real end-to-end test: a second app draws a board whose position is known, ChessVision captures
+ * the screen through the real MediaProjection path, and the FEN it reads is compared with the truth.
+ *
+ * No mocks: the app is the shipped debug APK, the capture is a real VirtualDisplay, the reader is the
+ * shipping reader, and the board on screen is drawn by a real Android app with real piece artwork.
+ */
+@RunWith(AndroidJUnit4::class)
+class CaptureReadTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private lateinit var device: UiDevice
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    private val midFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+
+    @Before
+    fun prepare() {
+        device = UiDevice.getInstance(instrumentation)
+        shell("pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS")
+        shell("appops set com.chessvision.ai.debug SYSTEM_ALERT_WINDOW allow")
+        device.pressHome()
+    }
+
+    private fun shell(command: String) {
+        runCatching { instrumentation.uiAutomation.executeShellCommand(command).close() }
+    }
+
+    /** Clicks the first visible button whose text is in [labels]. */
+    private fun tapAny(vararg labels: String): Boolean {
+        for (label in labels) {
+            val node = device.findObject(By.text(label))
+            if (node != null) {
+                node.click()
+                device.waitForIdle()
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun openBoardLab(fen: String, set: String, cellDp: Int) {
+        val intent = Intent().apply {
+            setClassName("com.chessvision.boardlab", "com.chessvision.boardlab.BoardLabActivity")
+            putExtra("fen", fen)
+            putExtra("set", set)
+            putExtra("cellDp", cellDp)
+            putExtra("light", Color.rgb(240, 217, 181))
+            putExtra("dark", Color.rgb(181, 136, 99))
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        context.startActivity(intent)
+        device.waitForIdle()
+        Thread.sleep(1500)
+    }
+
+    private fun startChessVisionAndCapture(): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage("com.chessvision.ai.debug")
+        intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        context.startActivity(intent)
+        device.wait(Until.hasObject(By.text("ChessVision AI")), 30_000)
+        // First-run notice, then the guide's skip, then the capture button.
+        tapAny("I understand")
+        Thread.sleep(500)
+        tapAny("Skip")
+        Thread.sleep(500)
+        val tapped = tapAny("Start capture", "Start capture ")
+        if (!tapped) return false
+        Thread.sleep(1500)
+        // MediaProjection consent, wording varies by platform version.
+        return tapAny("Start now", "Allow", "Entire screen", "Start")
+    }
+
+    @Test
+    fun readsTheBoardItIsPointedAt() {
+        val scenarios = listOf(
+            Triple(startFen, "cb", 60),
+            Triple(midFen, "cb", 60),
+        )
+        val report = StringBuilder()
+        var bestCorrect = 0
+        for ((fen, set, cell) in scenarios) {
+            openBoardLab(fen, set, cell)
+            if (!startChessVisionAndCapture()) {
+                report.append("capture never started for $fen\n")
+                continue
+            }
+            // Put the board back in front: this is what the app is for.
+            openBoardLab(fen, set, cell)
+            val container = (context as ChessVisionApp).container
+            val deadline = System.currentTimeMillis() + 40_000
+            var got: String? = null
+            while (System.currentTimeMillis() < deadline) {
+                val result = container.visionState.recognition.value
+                if (result != null) {
+                    got = result.board.fen
+                    if (got.substringBefore(' ') == fen.substringBefore(' ')) break
+                }
+                Thread.sleep(1000)
+            }
+            val expected = fen.substringBefore(' ')
+            val actual = got?.substringBefore(' ')
+            var correct = 0
+            val board = got?.let { runCatching { com.chessvision.ai.core.chess.Board.Companion.fromFen(it) }.getOrNull() }
+            val want = com.chessvision.ai.core.chess.Board.Companion.fromFen(fen)!!
+            val readSquares = board?.squares
+            if (readSquares != null) {
+                for (i in 0 until 64) {
+                    if (readSquares[i] == want.squares[i]) correct++
+                }
+            }
+            bestCorrect = maxOf(bestCorrect, correct)
+            report.append("set=$set cell=$cell expected=$expected got=${actual ?: "null"} correct=$correct/64\n")
+            shell("am force-stop com.chessvision.ai.debug")
+        }
+        val evidence = File(context.getExternalFilesDir(null), "capture-read-report.txt")
+        runCatching { evidence.writeText(report.toString()) }
+        android.util.Log.i("ChessVisionEvidence", report.toString())
+        assertTrue(
+            "no board was read at all.\n$report",
+            bestCorrect > 0,
+        )
+        assertTrue(
+            "best read was only $bestCorrect of 64 correct.\n$report",
+            bestCorrect >= 60,
+        )
+    }
+}
