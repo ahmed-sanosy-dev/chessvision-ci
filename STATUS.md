@@ -289,3 +289,24 @@ threw the resolved phase away.
 Still short of shippable (needs >=95% detection and >=90% of frames at >=60/64). Next: the
 detector is now phase-correct but geometrically loose (SIZE 83%), so the edge refinement and the
 grid-line fit need to work *inside* the settled phase instead of replacing it.
+
+## 19 Dec 21:29 — ORACLE MEASUREMENT: the classifier is fine, geometry is everything
+`CorpusEval <dir> 60 oracle` feeds the reader the **exact** board box (from the image itself) instead
+of the detector's quad. Same shipping code otherwise.
+
+| path | detection | mean correct | frames >=60/64 | illegal FEN |
+|---|---|---|---|---|
+| full detector | 80.0% | 34.0 of 64 (30.0 wrong) | 10/60 | 38/48 |
+| **oracle grid** | 100% | **57.4 of 64 (6.6 wrong)** | **40/60** | 10/60 |
+
+So the classifier plus the synthetic template bank already read **57.4 of 64** when the grid is
+right. **Every remaining error is grid geometry**: detection rate, cell size, and sub-cell edge
+placement. Three geometry attempts were measured and reverted this round (all worse than the
+baseline above):
+1. coordinate search on grid-line energy at 0.1-cell steps (5 px): detection 93.3%, but 0/60 frames
+   at >=60 because 5 px on a 50 px cell already straddles square boundaries;
+2. same at 0.02-cell steps: detection 96.7%, mean 36.7, still 0/60 at >=60;
+3. sub-pixel peak snap per edge: detection fell to 71.7%, 10/60.
+Next: fit the nine line positions as a whole (peak positions with parabolic interpolation, then a
+least-squares fit of offset+spacing with outlier rejection), and keep the border/colour sanity check
+that is currently rejecting frames when the edges move.

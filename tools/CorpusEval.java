@@ -50,8 +50,15 @@ public class CorpusEval {
             PieceClassifier classifier = new PieceClassifier(new TemplateBank());
             long t0 = System.currentTimeMillis();
             boolean requireGrid = !(args.length > 2 && args[2].equals("nogrid"));
+            boolean oracle = args.length > 2 && args[2].equals("oracle");
+            int[] truthBox = oracle ? nonWhiteBox(image) : null;
+            com.chessvision.ai.core.vision.BoardQuad forced = null;
+            if (oracle) {
+                float side = ((truthBox[2] - truthBox[0]) + (truthBox[3] - truthBox[1])) / 2f;
+                forced = com.chessvision.ai.core.vision.BoardQuad.Companion.square(truthBox[0], truthBox[1], side);
+            }
             kotlin.Pair<RecognitionResult, String> outcome =
-                BoardReader.INSTANCE.readOutcome(image, classifier, null, null, null, requireGrid);
+                BoardReader.INSTANCE.readOutcome(image, classifier, null, forced, null, requireGrid);
             RecognitionResult r = outcome.getFirst();
             String reason = outcome.getSecond();
             long ms = System.currentTimeMillis() - t0;
