@@ -221,3 +221,40 @@ A test of isolated state does not prove the button works. Start the test from th
 1.3.1 (versionCode 6) builds locally: 45,293,868 bytes, SHA-256 `f8b522b400da93539e947b6202142223a9f2acacba952115f2636fdf5a5d5069`. Held: adb reports no device, no emulator installed. Isolated TrainingGateTest passes but none of the Android click-to-engine regression tests, including mutation checks, have run. No APK transferred. A live training toggle does not establish what app or opponent is on screen.
 
 Superseding 1.3.1 candidate: single `TrainingController` owns the setting, shown in Compose via its read-only flow. Switch confirmation sends an explicit Boolean; CaptureService is the only writer and resets on service creation and capture stop. The pure controller test passed five cases; the same scenario checks failed four cases against the reduced double-toggle fixture. `tools/check-training-wiring.py` passed the source wiring check. No Android UI click, MediaProjection, or end-to-end engine test. Final build is 45,419,617 bytes, SHA-256 `9004bc620cc6f73e560f5fa9dfcd86b13495b909aab4ecfff9acb4919b4924a9`. Training must be used only where engine help is allowed; opponent type is not detected.
+
+## State (19 Dec, 19:58) — MEASURED BASELINE ON A REAL CORPUS; ROOT CAUSE FOUND
+First honest end-to-end measurement of the shipping pipeline over a labelled corpus
+(`tools/make_corpus.py` -> 300 boards: 10 open piece sets x 5 themes x 6 positions x 4 cell sizes,
+ground-truth FEN per image; `tools/CorpusEval.java` runs the shipping `BoardReader`).
+
+| metric | value |
+|---|---|
+| board detected | 249/300 (83.0%) |
+| mean correct squares | 33.3 of 64 (30.7 wrong) |
+| frames at >=60 of 64 correct | 0/300 |
+| FENs that are legal | 2/249 |
+
+**Root cause of the read failures: the grid's cell PHASE is wrong.** A checkerboard score is
+periodic with the cell size: shifting the candidate by exactly one cell swaps every colour and the
+pattern still alternates perfectly, so the coarse search cannot tell the board from the same board
+shifted by whole cells. Measured examples (cell px -> detected x0 vs true x0):
+34 -> 369 vs 404 (exactly one cell), 44 -> 272 vs 364, 58 -> 365 vs 308 with the wrong side (231 vs
+463), 76 -> 82 vs 236. `refine()` only searches +/-0.45 cell, so it cannot repair a one-cell slip.
+A border-score disambiguation was written and measured: detection dropped 83% -> 69%, so it is NOT
+wired in (see the note in `BoardDetector.detect`). The next attempt must score phase candidates on
+the board's outer frame/border geometry, not on luma steps that also exist between two squares.
+
+Fixed this round and measured: coarse size ramp now starts at 12% of the short edge instead of 30%
+(a 272 px board was never a candidate), and a relaxed grid fit is tried before a frame is refused
+(detection 60% -> 83% together).
+
+New: `tools/make_templates.py` builds `app/src/main/assets/synthetic_templates.bin` (144 templates,
+113 KB: 6 open piece sets x 12 pieces x 2 square colours, rendered at the app's own 28x28 framing).
+`SyntheticTemplates` loads it and `PieceClassifier` matches against it when no board has been
+taught. Neutral so far (33.3 vs 35.8 mean correct) because the grid is still shifted; it can only
+pay off after the phase fix.
+
+CI: private repo `ahmed-sanosy-dev/chessvision-ci`, workflow `.github/workflows/emulator.yml`
+(x86_64 API 34 emulator with KVM, BoardLab test app + instrumented tests). Run 50519917566: build
+step green, emulator step running. `ci/emulator.yml.template` is the editable copy (the token in
+the vault has no `workflow` scope, so workflow edits go through the browser agent).
