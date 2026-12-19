@@ -31,6 +31,17 @@ jobs:
       - name: Gradle cache
         uses: gradle/actions/setup-gradle@v3
 
+      - name: Free disk space for the emulator
+        run: |
+          df -h / /home/runner 2>/dev/null || df -h /
+          # The emulator refuses to start when the runner has less than ~7.4 GB free for its
+          # userdata partition (measured: "FATAL | Not enough space to create userdata partition.
+          # Available: 6469.89 MB ... need 7372.80 MB"). These toolchains are not used by this build.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift 2>/dev/null || true
+          sudo docker image prune -af 2>/dev/null || true
+          df -h /
+
       - name: Build debug APKs (arm64 + x86_64)
         run: |
           ./gradlew --no-daemon --max-workers=4 -Pabis=arm64-v8a,x86_64 \
