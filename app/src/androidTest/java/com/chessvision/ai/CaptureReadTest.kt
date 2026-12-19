@@ -117,13 +117,36 @@ class CaptureReadTest {
             dumpUi("no-start-capture")
             return false
         }
-        Thread.sleep(1500)
-        // MediaProjection consent, wording varies by platform version.
-        android.util.Log.i("CVTEST", "tapping consent")
-        val consented = tapAny("Start now", "Allow", "Entire screen", "Start")
+        // MediaProjection consent, wording varies by platform version. It can take a couple of
+        // seconds to appear (measured: 1.67 s on this emulator), so poll instead of looking once.
+        android.util.Log.i("CVTEST", "waiting for the consent dialog")
+        var consented = false
+        val consentDeadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < consentDeadline) {
+            if (tapAny("Start now", "Allow", "Entire screen", "Start")) {
+                consented = true
+                break
+            }
+            Thread.sleep(500)
+        }
         android.util.Log.i("CVTEST", "consent=$consented")
-        if (!consented) dumpUi("no-consent")
-        return consented
+        if (!consented) {
+            dumpUi("no-consent")
+            return false
+        }
+        // The proof that capture started is the app's own state, not the tap.
+        val container = (context as ChessVisionApp).container
+        val captureDeadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < captureDeadline) {
+            if (container.visionState.capture.value.active) {
+                android.util.Log.i("CVTEST", "capture active")
+                return true
+            }
+            Thread.sleep(500)
+        }
+        android.util.Log.i("CVTEST", "capture never became active")
+        dumpUi("no-capture")
+        return false
     }
 
     @Test
