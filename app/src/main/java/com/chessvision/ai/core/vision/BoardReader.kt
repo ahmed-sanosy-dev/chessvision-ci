@@ -220,13 +220,19 @@ object BoardReader {
         val aligned = if (forcedQuad != null) {
             GridAligner.AlignResult(forcedQuad, true, "manual corners")
         } else {
-            // Strict fit first; if the board's own lines are too noisy for the strict test, try the
-            // relaxed fit before refusing the frame. Refusing every frame whose grid lines are not
-            // textbook-even was costing real screens: the detector had found the board.
-            val strictFit = GridAligner.alignDetailed(image, detection.quad)
-            if (strictFit.ok) strictFit else {
-                val relaxed = GridAligner.alignDetailed(image, detection.quad, strict = false)
-                if (relaxed.ok) relaxed else strictFit
+            // The detector now resolves the grid's cell phase itself, on the flat strip outside the
+            // board. Re-fitting the grid lines here threw that away: measured over 214 detected
+            // frames, the aligner moved a correct quad onto a one-cell-shifted one every time
+            // (phase correct 0/214). So the detector's quad is used as-is, and the aligner is only
+            // consulted when the detector's own border support is weak.
+            if (detection.score >= 0.45f) {
+                GridAligner.AlignResult(detection.quad, true, "detector")
+            } else {
+                val strictFit = GridAligner.alignDetailed(image, detection.quad)
+                if (strictFit.ok) strictFit else {
+                    val relaxed = GridAligner.alignDetailed(image, detection.quad, strict = false)
+                    if (relaxed.ok) relaxed else strictFit
+                }
             }
         }
         if (!aligned.ok && requireGrid) return null to aligned.reason
