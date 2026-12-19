@@ -361,3 +361,13 @@ least-squares fit; inside/outside phase score; border-contrast tie-break). The p
 whole cell on ~28% of frames. What has NOT been tried: locating the board's outer boundary as a
 rectangle first (strong straight edges) and deriving the grid from it, instead of scoring candidate
 squares by their interior pattern at all.
+
+### Profile-based grid fit: measured worse, reverted
+Fitting nine evenly spaced profile peaks with a penalty for peaks just outside the board gave
+detection 74.7% (vs 89.3%) and 35.5 of 64 (vs 39.1) on the 150-image slice. Reverted.
+
+### What the emulator proved (run 50547739190)
+The whole chain works on a real Android 14 emulator: MediaProjection consent -> CaptureService ->
+`visionState.capture.active` -> a FEN was produced (`8/8/8/1pppppp1/8/8/8/8`, 26 of 64 correct).
+So capture is not the problem; grid geometry is. The test now also sets the app's manual corners to
+BoardLab's exact board rectangle, which isolates the reader from auto-detection.
