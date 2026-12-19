@@ -220,7 +220,14 @@ object BoardReader {
         val aligned = if (forcedQuad != null) {
             GridAligner.AlignResult(forcedQuad, true, "manual corners")
         } else {
-            GridAligner.alignDetailed(image, detection.quad)
+            // Strict fit first; if the board's own lines are too noisy for the strict test, try the
+            // relaxed fit before refusing the frame. Refusing every frame whose grid lines are not
+            // textbook-even was costing real screens: the detector had found the board.
+            val strictFit = GridAligner.alignDetailed(image, detection.quad)
+            if (strictFit.ok) strictFit else {
+                val relaxed = GridAligner.alignDetailed(image, detection.quad, strict = false)
+                if (relaxed.ok) relaxed else strictFit
+            }
         }
         if (!aligned.ok && requireGrid) return null to aligned.reason
         val quad = aligned.quad

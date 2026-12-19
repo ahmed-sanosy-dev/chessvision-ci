@@ -58,7 +58,7 @@ data class BoardDetection(
  */
 object BoardDetector {
 
-    private const val WORK_MAX_SIDE = 360
+    private const val WORK_MAX_SIDE = 900
 
     fun detect(image: LumaImage): BoardDetection? {
         val factor = max(1, max(image.width, image.height) / WORK_MAX_SIDE)
@@ -88,10 +88,12 @@ object BoardDetector {
         var bestDark = 0f
 
         val sizes = ArrayList<Float>()
-        var candidate = minSide * 0.30f
+        // Small boards are common: a 272 px board on a 1080 px wide screen is 25% of the short
+        // edge, and a board drawn inside a chat bubble can be smaller still.
+        var candidate = minSide * 0.12f
         while (candidate < minSide) {
             sizes.add(candidate)
-            candidate *= 1.10f
+            candidate *= 1.08f
         }
         // The board is often exactly as wide as the shortest screen edge, so the full size is a
         // candidate in its own right rather than something the geometric ramp might skip past.
