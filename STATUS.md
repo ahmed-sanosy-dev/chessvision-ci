@@ -1,0 +1,223 @@
+# ChessVision AI — working notes
+
+## State (18 Dec, 09:46) — NCC on raw patches WORKS; 1.2.0 built
+**The parent's tip was right.** Matching **raw mean-subtracted unit-norm cell patches by NCC**,
+used as a 1-NN over templates learned from a confirmed board, beats every mask-based attempt:
+
+| path | f008 | f020 |
+|---|---|---|
+| teach f008 -> read f020 (shipping code) | - | **64/64**, legal |
+| teach f020 -> read f008 (shipping code) | **61/64** | - |
+| teach image-809e18e1 -> read f008 / f020 | **61/64** | **64/64** |
+| cold (no templates) | 28 | ~30 |
+
+Key change: when the bank has templates, **the NCC match decides occupancy as well as the piece**
+(`PieceClassifier.classify` returns early on a strong match). Before that, the ink gate marked 27-28
+cells empty and the templates never got a chance - that was the whole gap between 35 and 64.
+Templates are per-scale (30% buckets), so a new screen size needs one more teaching pass.
+
+Also in 1.2.0: `GridLines.find(..., strict=false)` for measurement tools only; the app still refuses
+a grid it cannot vouch for.
+
+## State (18 Dec, 07:29) — v1.1.0 built: manual corners + correction + learning
+**The breakthrough:** on Ahmed's own theme, with corners set by hand, the read goes
+**36/64 cold -> 63/64 after one "learn from this board" pass, FEN legal** (command:
+`java -cp ... ProbeAhmed`). That is the "works now, improves over time" path he asked for.
+
+**Shipped in 1.1.0 (versionCode 3):**
+- **Calibrate screen** (nav: "Corners"): shows the newest frame, user taps four corners, saves them;
+  `AppContainer.parseQuad` + `FrameProcessor.manualQuadProvider` make every later read use them.
+- **Review screen** now shows the exact FEN used, side to move, castling rights and en passant.
+- **Learning** from a confirmed board (`learnFromTemplates`) already existed; the corner path feeds it
+  a correct grid, which is what turns 36 into 63.
+- **Live capture makes no engine calls at all**: `CaptureService` no longer calls `engine.analyze`
+  (grep count 0), and the overlay's analyse button only reports that analysis is off while capturing.
+- Background estimation now comes from the **flattest cells of each parity** (an empty square is
+  flat, a piece always adds edges), which fixed the all-ones masks.
+
+**Generalisation test (18 Dec, 07:30) - the 63/64 does NOT generalise.** Trained on
+`image-809e18e1` only, then read other frames of the same app/theme with their own hand-measured
+corners (f008/f020 corners: 32,138 -> 325,430):
+- f008: cold **29/64**, after learning **34/64**
+- f020: cold **35/64**, after learning **39/64**
+So 63/64 was fit to the teaching frame. Learning from one frame transfers only ~5 squares. The
+dominant error is still `missedPiece` (23-28 of 64): the piece-type stage, not the grid, is what
+holds the reader back. Do not quote 63/64 to the user.
+
+**Gate status for v1:** (1) manual corners: grid correct, cold 36/64, **after teaching 63/64** - the
+50/64 cold target is NOT met; (2) one correction changes the FEN and the corrected position is
+legal so analysis runs - PASS (`tools/CorrectionTest.java`); (3) teaching improves the next read
+36 -> 63 - PASS; (4) zero engine calls in live capture - PASS (grep 0).
+
+**Classifier study (18 Dec, 09:40) - leave-one-frame-out over 10 frames / 640 cells**
+(`tools/DumpFeatures.java` -> /downloads/features.csv, 32x32 ink masks; evaluated in Python):
+
+| Classifier / features | total | f008 | f020 |
+|---|---|---|---|
+| nearest class centroid, raw 32x32 mask | **333/640** | **40** | **48** |
+| nearest centroid, mask + ink + row/col profiles | 333/640 | 40 | 47 |
+| 3-NN Jaccard, raw | 277/640 | 46 | 41 |
+| 5-NN Jaccard, aligned | 298/640 | 43 | 37 |
+| nearest centroid, bbox-normalised 16x16 | 75/640 | 14 | 15 |
+| occupancy-split (ink threshold + type) | 258/640 | 40 | 48 |
+| cosine on L2-normalised mask | 28/640 | 4 | 6 |
+
+**Conclusion: this route does not reach 50/64 on both of Ahmed's frames.** Best is 40 and 48 (the
+shipping code does 34 and 39, so the mask-centroid would be a real ~+6..9 gain, but still short).
+The reason is measurable: the ink mask depends on piece position and size inside the cell, which
+change with theme, screen scale and piece style; bbox normalisation destroys the size cue that
+separates pawn from rook (75/640), and nothing else recovers it. Getting past this needs a learned
+model (TFLite CNN) trained on a much larger labelled set - a different project scale, not more
+threshold tuning.
+
+**Next:** raise the cold read (per-parity square colour still mis-assigns some cells; the a1 mask is
+shifted ~2px right, suggesting a half-cell sampling offset), then the overlay corner picker so the
+user can calibrate over another app instead of inside ours.
+
+## State (17 Dec, 22:47) — vision rework in progress, GATE NOT MET
+Ahmed installed 1.0.1 on his phone and the reader failed on his board. Root causes measured, work started:
+
+**Done in code (compiles, not yet shipped):**
+- `core/vision/GridLines.kt` (new): the grid is now built from the board's own lines, not from
+  dividing the detector's rectangle by eight. Median brightness step per column/row ignores pieces,
+  a lattice sweep (spacing 0.7x..1.4x the coarse guess, full phase sweep) finds the nine lines,
+  each line is pulled to a sub-pixel centroid, and a straight line is fitted. Evenness is reported as
+  the median absolute residual over the square size.
+- The best few lattices of each axis are combined and scored by **checkerboard contrast** of the
+  resulting 8x8 grid (`GridLines.checkerContrast`), which is what rejects clock bars, chat bubbles
+  and toolbars that also have edges.
+- `GridAligner.alignDetailed` returns `ok/reason`; `BoardReader.read` refuses to read a grid that
+  fails the evenness/squareness check and says why (`RecognitionResult.gridOk/gridReason`).
+
+**Measured now (command: `java -cp ... Gate`):** 4 of 9 images find a grid. Correct squares out of 64:
+ahmed-576 30 (was 17), grey "Your turn" - , PiP 32, video f008 29, lichess fullscreen/endgame still
+rejected by the grid check. **None passes the 60/64 gate.**
+
+**The next blocker is the classifier, not the grid.** With a grid accepted, the error breakdown is
+almost entirely `missedPiece` (30-32 of 64) with 0-3 invented: on these themes the piece covers the
+cell corners, so the corner-based background estimate swallows the piece and the cell reads empty.
+That needs a colour-independent replacement: square colour by checkerboard parity from the board's
+two dominant luma modes, piece mask by distance from that square colour, occupancy by mask area,
+colour by mask-vs-square brightness, type by silhouette shape.
+
+**Cell-level probe (tools/CellProbe.java, correct corners on image-809e18e1):** pieces ARE now
+detected — a1/a8/h8 read as rooks, e1/e8/a2/e4/h2 read as occupied with ink 0.28-0.52 — but
+`type = null` with confidence 0.33-0.43, and `BoardReader.buildBoard` drops a null type, so those
+squares come out of the FEN as empty. That is the whole of the remaining "missed piece" error.
+
+Two concrete bugs found by the probe, to fix next:
+1. **Square colour is picked by the cell's corners**, so a piece that covers the corners makes the
+   cell's own square colour wrong; then the square itself becomes "ink" and the >0.90 wash guard
+   turns the cell into empty (e5 reads empty although it holds a black pawn).
+   Fix: assign the square colour by **grid parity** from the two fitted modes, and resolve the
+   global parity ambiguity once per board by picking the assignment with the lower total ink.
+2. **Type must not be null.** `SilhouetteClassifier` cannot type this theme (thin/solid shapes at
+   this size); the fallback must return a best guess plus `needsReview`, and the board build should
+   keep a best guess rather than silently emptying the square.
+
+**Hypotheses tested and REJECTED (numbers from Gate, don't retry these):**
+- *Square colour by grid parity with a global "least total ink" flip test*: ahmed 29 -> 23,
+  video 29 -> 23, invented pieces 3 -> 11. The flip test picks the wrong assignment because pieces
+  are not a minority on a full board (32 of 64 squares hold one).
+- *Silhouette always returns its best guess instead of null*: type errors 0 -> 7..12 and the total
+  got worse; a confident wrong piece is worse than an admitted gap, as the original comment said.
+
+**Root cause found for the typing failure (23:12): the ink masks are all-ones.** Dumped 16x16 masks
+(`tools/DumpMasks.java` -> /downloads/masks.csv) for known squares: a2 (white pawn), a1 (rook),
+d4 (empty), e1 (king) all come out completely filled. The cause is the board background estimate:
+`BoardReader.assignBackgrounds` returns light=178.2 / dark=128.0 on image-809e18e1, while the real
+square colours are ~141 and ~120, so every cell differs from its assumed square colour by more than
+the threshold and becomes solid ink. That also explains why a mask-centroid classifier scored 9.4%
+(leave-one-image-out) - it was classifying noise.
+
+**Next fix, concrete:** estimate the two square colours from a **histogram of the board area** (two
+dominant luma peaks separated by >8), not from per-cell corner medians. Then re-dump the masks and
+only then judge any shape classifier. Nothing about the piece model can be evaluated until the
+masks are real silhouettes.
+
+**Still the blocker:** typing. The mask is right (CellProbe shows ink 0.28-0.52 on the right
+squares), but `SilhouetteClassifier` cannot name the piece on these themes: band widths and peak
+counts are tuned for the lichess set, and a solid chess.com-style silhouette with a wide base does
+not match them. Reaching 60/64 on five different themes needs a real piece-shape model
+(normalised mask, per-theme scaling, and either a much better feature set or a small learned
+classifier trained from the boards themselves), not more threshold tuning.
+
+**Product decision recorded (17 Dec, 23:06):** no arrow, no evaluation and no engine call in live
+capture mode - diagnosis only (grid, uncertain squares, "analysis is off during live play"). Full
+drawing (arrow, start/end squares, uncertain squares, evaluation) belongs to review mode on the
+app's own board. A negative test must prove zero `go` commands from the overlay and auto-analyse
+paths in live mode.
+
+**Not started:** overlay drawing on the board (arrow + start/end squares + uncertain squares),
+manual 4-corner correction UI, legality gate before every analyse call, engine-death handling.
+
+**Orientation, as it works today:** `BoardReader.read` tries all four rotations and scores each by
+confidence + legality + kings found - validation problems - back-rank pawns + a small (+0.08) bonus
+for rotation 0 + similarity to the previous board. `sideToMove` is `PositionValidator.inferSideToMove`,
+which keeps the position's side only when both sides validate. So it is not hard-coded to `w`, but the
+previous-board similarity term can hold a wrong rotation while tracking.
+
+## State (17 Dec, 18:5x) — 1.0.1 delivered
+- Delivered build: **45,252,312 bytes, sha256 `568351c6…4f96`, versionCode 2, versionName 1.0.1,
+  arm64-v8a only**. Parts and hashes are in README ("Delivered builds").
+- A later build (`937c65e2…`, 45,355,913) differs only by moving the home-screen sentences into
+  `GuardCopy.homeSummary()` for a test; user-visible text identical. Not delivered.
+- No git repository here, so builds are identified by SHA-256.
+- Guard: off by default, switch wired, noise-filtered by `ChangeTracker` (unique legal move + two
+  consecutive frames). First-run notice uses `reviewModeAcknowledged`.
+- Engine: `go movetime 500 depth 22`, threads `min(cores,4)`, hash 64 MB, options sent before
+  `isready`. Measured: 500 ms -> depth 17, ~485k nodes, 551 ms from `go` to `bestmove`.
+- Still not run on a device or emulator; overlay above another app untested.
+
+## State (17 Dec, 13:52)
+- Project builds: `assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk` (97 MB with Stockfish 18 arm64).
+- APK is debug-signed, minSdk 26, targetSdk 34, contains `lib/arm64-v8a/libstockfish.so` (SF 18, 109 MB).
+- **Not run on any device**: this environment has no Android device or emulator. Nothing claims otherwise.
+- Engine binary plan: ship **Stockfish 16** (41.7 MB -> APK ~33 MB, fits Telegram's 50 MB). SF18 stays optional.
+
+## Recognition accuracy on the user's three real screenshots
+Harness: `tools/Harness.java` (+ `DumpPatches`, `CellStats`, `Probe2`), compiled against
+`app/build/tmp/kotlin-classes/debug` and the Kotlin stdlib.
+
+| screenshot | start | now (cold) | now (calibrated) |
+|---|---|---|---|
+| start fullscreen | 49/64 | 25/64 | **7/64** |
+| start PiP window | 48/64 | 29/64 | 29/64 |
+| endgame + highlights | 43/64 | 12/64 | - |
+
+Fixed:
+1. `GridAligner` snaps the rectangle onto the board's nine grid lines.
+2. Cell sample span was 0.10 instead of 1/8 (grid compressed into 80% of the board).
+3. Parity/background model rebuilt: each cell now judges itself against its own corners
+   (`PieceClassifier.ringMeanOf`), so no board-wide colour model is needed.
+4. Orientation is chosen with chess rules (back-rank pawns are penalised), not pixel confidence.
+5. Silhouette classifier replaces the pixel-NCC default; unknown squares come back UNKNOWN, never ROOK.
+
+Round 3 (multi-scale matching) result:
+- Edge-map template vector: no change on its own (7/64 start, 29/64 PiP).
+- Area-averaged sampling: **regressed the PiP from 29 to 39** -> reverted to point sampling.
+- Per-scale templates (`TemplateBank.Entry.cellSizePx`, 30% scale buckets): in place, no regression,
+  but it only helps once templates exist at the PiP's scale, which needs a calibration frame per size.
+- Conclusion: the PiP gap is a resolution/antialiasing problem, not a matching-metric problem.
+  Recorded as a known limitation rather than chased further.
+
+Delivery state:
+- `app/src/main/jniLibs/arm64-v8a/libstockfish.so` is now **Stockfish 16** (41.7 MB) so the APK
+  lands near 33 MB and can be sent over Telegram.
+- `assembleDebug` was running at the end of this session; the APK on disk is still the 97 MB SF18 one.
+
+Open:
+- Calibrated read of the same frame is 7/64, not 0. The wrong cells are those where the piece art
+  covers the cell corners, so the "empty colour" estimate drifts (rank 1-2 of the start position).
+- PiP board (cell ~43 px vs ~69 px) does not benefit from templates learned at full size: the
+  normalised template does not transfer across that scale. This is the main remaining blocker.
+- Legality not yet used as a filter on the reading.
+- Robolectric tests for MainActivity + navigation not started.
+- README, LICENSES/, zip, Stockfish 16 swap for the 33 MB APK.
+
+## 18 Dec: training-switch regression and release hold
+A test of isolated state does not prove the button works. Start the test from the action the user taps. 1.3.0 flips training in both the Activity and the Service. The staged fix sends the requested value to the service and applies it idempotently. The desktop preview is not evidence of Android rendering, touch handling, screen capture, or engine calls from the switch.
+
+1.3.1 (versionCode 6) builds locally: 45,293,868 bytes, SHA-256 `f8b522b400da93539e947b6202142223a9f2acacba952115f2636fdf5a5d5069`. Held: adb reports no device, no emulator installed. Isolated TrainingGateTest passes but none of the Android click-to-engine regression tests, including mutation checks, have run. No APK transferred. A live training toggle does not establish what app or opponent is on screen.
+
+Superseding 1.3.1 candidate: single `TrainingController` owns the setting, shown in Compose via its read-only flow. Switch confirmation sends an explicit Boolean; CaptureService is the only writer and resets on service creation and capture stop. The pure controller test passed five cases; the same scenario checks failed four cases against the reduced double-toggle fixture. `tools/check-training-wiring.py` passed the source wiring check. No Android UI click, MediaProjection, or end-to-end engine test. Final build is 45,419,617 bytes, SHA-256 `9004bc620cc6f73e560f5fa9dfcd86b13495b909aab4ecfff9acb4919b4924a9`. Training must be used only where engine help is allowed; opponent type is not detected.

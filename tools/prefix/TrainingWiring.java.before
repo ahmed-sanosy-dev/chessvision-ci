@@ -1,0 +1,11 @@
+/** Reduced reproduction of the original Activity and Service both flipping one value. */
+class TrainingWiring {
+    private boolean training;
+    void setTraining(boolean ignored) {
+        training = !training; // 1.3.0 Activity's side of the switch
+        training = !training; // 1.3.0 CaptureService's handling of the same command
+    }
+    boolean isTraining() { return training; }
+    boolean shouldAnalyze(boolean liveCapture) { return !liveCapture || training; }
+    void reset() { training = false; }
+}

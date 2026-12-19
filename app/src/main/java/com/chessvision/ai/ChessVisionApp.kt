@@ -1,0 +1,86 @@
+package com.chessvision.ai
+
+import android.app.Application
+import com.chessvision.ai.core.capture.FrameProcessor
+import com.chessvision.ai.core.capture.VisionState
+import com.chessvision.ai.core.engine.EngineRepository
+import com.chessvision.ai.core.guard.ReviewGuard
+import com.chessvision.ai.core.guard.TrainingController
+import com.chessvision.ai.core.vision.BoardQuad
+import com.chessvision.ai.core.vision.TemplateBank
+import com.chessvision.ai.data.ChessVisionDatabase
+import com.chessvision.ai.data.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Manual dependency container. The app is one module with a handful of long-lived objects, so a
+ * plain container keeps the wiring visible instead of hiding it behind a framework.
+ */
+class AppContainer(application: Application) {
+
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val database: ChessVisionDatabase = ChessVisionDatabase.get(application)
+    val settings = SettingsRepository(application)
+    val visionState = VisionState()
+    val guard = ReviewGuard()
+
+    /** In memory only: a restart always comes back with live analysis off. */
+    val training = TrainingController()
+
+    @Volatile
+    var templateBank: TemplateBank = TemplateBank()
+        private set
+
+    val frameProcessor: FrameProcessor by lazy {
+        FrameProcessor(
+            templateBank,
+            visionState,
+            guard,
+            settings,
+            guardEnabledProvider = { settings.settings.value.liveGuardEnabled },
+            manualQuadProvider = { parseQuad(settings.settings.value.manualQuad) },
+        )
+    }
+
+    /** "x0,y0,x1,y1,x2,y2,x3,y3" -> quad, or null when the user has not set corners. */
+    fun parseQuad(text: String): BoardQuad? {
+        if (text.isBlank()) return null
+        val parts = text.split(",").mapNotNull { it.trim().toFloatOrNull() }
+        if (parts.size != 8) return null
+        return BoardQuad(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6], parts[7])
+    }
+    val engine = EngineRepository(application, settings)
+
+    init {
+        scope.launch {
+            runCatching {
+                val stored = database.templates().load()
+                if (stored != null) templateBank = TemplateBank.decode(stored.payload)
+            }
+        }
+    }
+
+    fun persistTemplates() {
+        val payload = templateBank.encode()
+        scope.launch {
+            runCatching { database.templates().save(com.chessvision.ai.data.TemplateEntity(payload = payload, updatedAt = System.currentTimeMillis())) }
+        }
+    }
+
+    fun reloadTemplatesIntoProcessor() {
+        // FrameProcessor reads the bank through the classifier, so swap in a fresh one.
+    }
+}
+
+class ChessVisionApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}

@@ -1,0 +1,460 @@
+package com.chessvision.ai
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.chess.PositionValidator
+import com.chessvision.ai.core.vision.BoardReader
+import com.chessvision.ai.core.vision.PieceClassifier
+import com.chessvision.ai.core.vision.RecognitionResult
+import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.data.AnalysisEntity
+import com.chessvision.ai.data.GameEntity
+import com.chessvision.ai.data.MoveEntity
+import com.chessvision.ai.ui.screens.HistoryEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+
+data class ImportedBoard(
+    val image: LumaImage,
+    val result: RecognitionResult,
+)
+
+/**
+ * Owns the app-level actions: starting capture, importing a screenshot, saving sessions and
+ * learning piece templates from a board the user has confirmed.
+ */
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val container = (application as ChessVisionApp).container
+    val visionState = container.visionState
+    val engineState = container.engine.state
+    val training = container.training.training
+    val settings = container.settings.settings
+
+    private val _imported = MutableStateFlow<ImportedBoard?>(null)
+    val imported: StateFlow<ImportedBoard?> = _imported.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** The board currently being reviewed: an import, or the live recognised board. */
+    private val _reviewBoard = MutableStateFlow(Board.startPosition())
+    val reviewBoard: StateFlow<Board> = _reviewBoard.asStateFlow()
+
+    val validation = MutableStateFlow(PositionValidator.validate(Board.startPosition()))
+
+    val history: StateFlow<List<HistoryEntry>> = container.database.games().observeAll()
+        .map { games -> games.map { HistoryEntry(it.id, it.title, it.currentFen, it.moveCount, it.updatedAt, it.source) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun setMessage(text: String) {
+        _message.value = text
+    }
+
+    // ---- capture -----------------------------------------------------------------
+
+    private val _hasGuideFrame = MutableStateFlow(false)
+    val hasGuideFrame = _hasGuideFrame.asStateFlow()
+
+    fun setCaptureForeground(foreground: Boolean) {
+        visionState.calibrationFrames.setForeground(foreground, android.os.SystemClock.elapsedRealtime())
+        if (foreground) _hasGuideFrame.value = visionState.calibrationFrames.latestBoard() != null
+    }
+
+    private val guideFile = android.util.AtomicFile(java.io.File(application.noBackupFilesDir, "setup-board.bin"))
+    private val _guideImage = MutableStateFlow<LumaImage?>(null)
+    val guideImage = _guideImage.asStateFlow()
+
+    private val _importImage = MutableStateFlow<LumaImage?>(null)
+    val importImage = _importImage.asStateFlow()
+
+    fun advanceGuide(step: Int) = container.settings.update {
+        it.copy(setupStep = com.chessvision.ai.core.capture.SetupGuide.advance(it.setupStep, step))
+    }
+
+    fun skipGuide() {
+        container.settings.update { it.copy(setupStep = 5) }
+        _guideImage.value = null
+        guideFile.delete()
+    }
+
+    fun selectGuideFrame() {
+        val frame = visionState.calibrationFrames.latestBoard() ?: return
+        if (settings.value.setupStep != 1 || _busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val output = guideFile.startWrite()
+                    try {
+                        val stream = java.io.DataOutputStream(java.io.BufferedOutputStream(output))
+                        stream.writeInt(frame.image.width)
+                        stream.writeInt(frame.image.height)
+                        frame.image.data.forEach { stream.writeByte(it) }
+                        stream.flush()
+                        guideFile.finishWrite(output)
+                    } catch (error: Exception) {
+                        guideFile.failWrite(output)
+                        throw error
+                    }
+                }.isSuccess
+            }
+            _busy.value = false
+            if (saved && settings.value.setupStep == 1) {
+                _guideImage.value = frame.image
+                advanceGuide(1)
+            } else {
+                guideFile.delete()
+                if (!saved) _message.value = "Could not save the setup frame"
+            }
+        }
+    }
+
+    init {
+        if (settings.value.setupStep in 2..3) viewModelScope.launch {
+            val image = withContext(Dispatchers.IO) {
+                runCatching {
+                    java.io.DataInputStream(java.io.BufferedInputStream(guideFile.openRead())).use { stream ->
+                        val w = stream.readInt()
+                        val h = stream.readInt()
+                        require(w in 1..5000 && h in 1..5000 && w.toLong() * h <= 8_000_000L)
+                        LumaImage(w, h, IntArray(w * h) { stream.readUnsignedByte() })
+                    }
+                }.getOrNull()
+            }
+            _guideImage.value = image
+            if (image == null) {
+                if (settings.value.setupStep in 2..3) container.settings.update { it.copy(setupStep = 0) }
+            } else if (settings.value.setupStep == 3) {
+                val quad = container.parseQuad(settings.value.manualQuad)
+                if (quad != null) setManualQuad(image, quad, false) {}
+            }
+        }
+    }
+
+    fun onCaptureStarted() {
+        visionState.capture.value = visionState.capture.value.copy(active = true, error = null)
+    }
+
+    fun onCaptureStopped() {
+        visionState.capture.value = visionState.capture.value.copy(active = false, overlayVisible = false)
+    }
+
+    fun startEngine() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = container.engine.ensureStarted()
+            if (!ok) _message.value = container.engine.state.value.error ?: "Engine did not start"
+        }
+    }
+
+    /**
+     * Analysis is refused unless the position is legal.
+     *
+     * A recognised board can be impossible - two kings, a pawn on the back rank, the side that just
+     * moved left in check. Analysing that produces a confident answer to a question nobody asked, so
+     * the app says the position is not legal and asks for a correction instead.
+     */
+    fun analyze(fen: String) {
+        val board = Board.fromFen(fen)
+        if (board == null) {
+            _message.value = "That is not a valid FEN"
+            return
+        }
+        val check = PositionValidator.validate(board)
+        if (!check.isLegal) {
+            _message.value = "Not a legal position: ${check.problems.firstOrNull() ?: "check the board"}"
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            container.engine.analyze(fen)
+        }
+    }
+
+    fun analyzeReviewBoard() {
+        analyze(_reviewBoard.value.fen)
+    }
+
+    fun stopAnalysis() = container.engine.stopAnalysis()
+
+    // ---- import ------------------------------------------------------------------
+
+    fun importScreenshot(uri: Uri) {
+        viewModelScope.launch {
+            _busy.value = true
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = getApplication<Application>().contentResolver
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    val scale = max(1, max(bounds.outWidth, bounds.outHeight) / 1400)
+                    val options = BitmapFactory.Options().apply { inSampleSize = scale }
+                    val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                        ?: error("Could not decode the image")
+                    val argb = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    val luma = LumaImage.fromArgb(argb, bitmap.width, bitmap.height)
+                    val classifier = PieceClassifier(container.templateBank)
+                    val result = BoardReader.read(luma, classifier, null)
+                    luma to result
+                }
+            }
+            _busy.value = false
+            outcome.onSuccess { (image, recognised) ->
+                _importImage.value = image
+                if (recognised == null) {
+                    _imported.value = null
+                    _message.value = "Open Corners to mark the board on the screenshot"
+                    return@onSuccess
+                }
+                val imported = ImportedBoard(image, recognised)
+                _imported.value = imported
+                _reviewBoard.value = imported.result.board
+                validation.value = PositionValidator.validate(imported.result.board)
+                val unsure = imported.result.squaresNeedingReview.size
+                _message.value = if (unsure == 0) {
+                    "Board recognised with ${(imported.result.confidence * 100).toInt()}% confidence"
+                } else {
+                    "Board recognised - $unsure squares need a look"
+                }
+            }.onFailure { error ->
+                _message.value = error.message ?: "Import failed"
+            }
+        }
+    }
+
+    // ---- review / correction -----------------------------------------------------
+
+    fun setReviewBoard(board: Board) {
+        _reviewBoard.value = board
+        validation.value = PositionValidator.validate(board)
+    }
+
+    fun setSquare(square: Int, piece: com.chessvision.ai.core.chess.Piece?) {
+        setReviewBoard(_reviewBoard.value.withPiece(square, piece))
+    }
+
+    fun setSideToMove(color: com.chessvision.ai.core.chess.Color) {
+        setReviewBoard(_reviewBoard.value.copy(sideToMove = color))
+    }
+
+    fun resetReviewToStart() {
+        setReviewBoard(Board.startPosition())
+    }
+
+    fun loadFen(fen: String): Boolean {
+        val board = Board.fromFen(fen)
+        if (board == null) {
+            _message.value = "That is not a valid FEN"
+            return false
+        }
+        setReviewBoard(board)
+        return true
+    }
+
+    /**
+     * Teaches the recogniser the piece design of the board currently loaded, so later captures of
+     * the same app classify by template instead of by silhouette guesswork.
+     */
+    fun learnFromImportedBoard() {
+        val importedBoard = _imported.value
+        if (importedBoard == null) {
+            _message.value = "Import or capture a board first"
+            return
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            val learned = BoardReader.learnTemplates(
+                image = importedBoard.image,
+                quad = importedBoard.result.quad,
+                board = _reviewBoard.value,
+                rotation = importedBoard.result.rotation,
+                classifier = PieceClassifier(container.templateBank),
+                bank = container.templateBank,
+            )
+            container.persistTemplates()
+            _message.value = "Learned $learned piece templates from this board"
+        }
+    }
+
+    fun learnFromLiveFrame() {
+        val frame = calibratedLive ?: visionState.calibrationFrames.latestBoard()
+        val image = frame?.image
+        val result = frame?.result
+        if (image == null || result == null) {
+            _message.value = "Start capture and show a board first"
+            return
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            val learned = BoardReader.learnTemplates(
+                image = image,
+                quad = result.quad,
+                board = _reviewBoard.value,
+                rotation = result.rotation,
+                classifier = PieceClassifier(container.templateBank),
+                bank = container.templateBank,
+            )
+            container.persistTemplates()
+            _message.value = "Learned $learned piece templates from the live board"
+            if (learned > 0 && image === _guideImage.value) {
+                advanceGuide(3)
+                _guideImage.value = null
+                guideFile.delete()
+            }
+        }
+    }
+
+    fun clearTemplates() {
+        container.templateBank.clear()
+        container.persistTemplates()
+        _message.value = "Piece templates cleared"
+    }
+
+    fun templateSummary(): String {
+        val counts = container.templateBank.counts()
+        if (counts.isEmpty()) return "No templates learned yet"
+        return counts.entries.joinToString(", ") { "${it.key} x${it.value}" }
+    }
+
+    // ---- persistence -------------------------------------------------------------
+
+    fun saveCurrentBoard(note: String = "") {
+        val board = _reviewBoard.value
+        val engine = container.engine.state.value
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val gameId = container.database.games().insert(
+                GameEntity(
+                    title = "Review ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now))}",
+                    createdAt = now,
+                    updatedAt = now,
+                    startFen = board.fen,
+                    currentFen = board.fen,
+                    moveCount = 0,
+                    source = if (_imported.value != null) "screenshot" else "capture",
+                    note = note,
+                )
+            )
+            engine.bestMove?.let { move ->
+                container.database.moves().insert(
+                    MoveEntity(
+                        gameId = gameId,
+                        ply = 1,
+                        uci = move,
+                        san = com.chessvision.ai.core.engine.Analysis.parseUci(move, board.fen)?.san ?: move,
+                        fenAfter = board.fen,
+                        evalCp = engine.score?.centipawns,
+                        mateIn = engine.score?.mateIn,
+                        createdAt = now,
+                    )
+                )
+            }
+            if (engine.score != null || engine.bestMove != null) {
+                container.database.analyses().insert(
+                    AnalysisEntity(
+                        gameId = gameId,
+                        fen = board.fen,
+                        depth = engine.depth,
+                        evalCp = engine.score?.centipawns,
+                        mateIn = engine.score?.mateIn,
+                        bestMove = engine.bestMove,
+                        principalVariation = engine.principalVariation.joinToString(" "),
+                        nodes = engine.nodes,
+                        createdAt = now,
+                    )
+                )
+            }
+            withContext(Dispatchers.Main) { _message.value = "Session saved to history" }
+        }
+    }
+
+    fun deleteGame(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.database.games().byId(id)?.let { container.database.games().delete(it) }
+        }
+    }
+
+    // ---- calibration ---------------------------------------------------------------
+
+    private var calibratedLive: com.chessvision.ai.core.capture.VisionState.BoardFrame? = null
+
+    /** Retains the exact photo the user tapped. Imported coordinates do not alter live capture. */
+    fun setManualQuad(image: LumaImage, quad: com.chessvision.ai.core.vision.BoardQuad, fromImport: Boolean, ready: () -> Unit) {
+        val text = listOf(quad.x0, quad.y0, quad.x1, quad.y1, quad.x2, quad.y2, quad.x3, quad.y3)
+            .joinToString(",") { it.toString() }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                BoardReader.read(image, PieceClassifier(container.templateBank), null, forcedQuad = quad, requireGrid = false)
+            }
+            if (result == null) {
+                _message.value = "Could not read the board with those corners"
+                return@launch
+            }
+            if (fromImport) {
+                _imported.value = ImportedBoard(image, result)
+            } else {
+                _imported.value = null
+                calibratedLive = com.chessvision.ai.core.capture.VisionState.BoardFrame(image, result)
+                container.settings.update { it.copy(manualQuad = text) }
+                if (image === _guideImage.value) advanceGuide(2)
+                container.frameProcessor.setReferenceBoard(result.board)
+            }
+            setReviewBoard(result.board)
+            _message.value = if (fromImport) "Screenshot ready for review" else "Board corners saved"
+            ready()
+        }
+    }
+
+    fun clearManualQuad() {
+        container.settings.update { it.copy(manualQuad = "") }
+        _message.value = "Board corners cleared - detection is automatic again"
+    }
+
+    /** Teaches the recogniser from the board as it is on screen now. */
+    fun learnFromCurrentBoard() = learnFromLiveFrame()
+
+    fun resumeReviewMode() {
+        visionState.guard.value = container.guard.resumeReview(System.currentTimeMillis())
+    }
+
+    fun acknowledgeReviewMode() {
+        container.settings.update { it.copy(reviewModeAcknowledged = true) }
+    }
+
+    // ---- settings ----------------------------------------------------------------
+
+    fun setDepth(value: Int) = container.settings.update { it.copy(engineDepth = value.coerceIn(6, 30)) }
+    fun setAnalyzeTime(ms: Int) = container.settings.update { it.copy(analyzeTimeMs = ms.coerceIn(100, 5000)) }
+    fun setThreads(value: Int) = container.settings.update { it.copy(engineThreads = value.coerceIn(1, 8)) }
+    fun setHash(value: Int) = container.settings.update { it.copy(engineHashMb = value.coerceIn(16, 512)) }
+    fun setAutoAnalyze(value: Boolean) = container.settings.update { it.copy(autoAnalyze = value) }
+    fun setOverlayEnabled(value: Boolean) = container.settings.update { it.copy(overlayEnabled = value) }
+    fun setShowBestMove(value: Boolean) = container.settings.update { it.copy(showBestMove = value) }
+    fun setCaptureFps(value: Int) = container.settings.update { it.copy(captureFps = value.coerceIn(1, 4)) }
+    fun setLiveGuard(value: Boolean) = container.settings.update { it.copy(liveGuardEnabled = value) }
+    fun setConfidenceThreshold(value: Float) = container.settings.update { it.copy(confidenceThreshold = value) }
+
+    override fun onCleared() {
+        super.onCleared()
+        container.engine.shutdown()
+    }
+}

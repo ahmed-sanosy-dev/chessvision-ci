@@ -1,0 +1,277 @@
+package com.chessvision.ai
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.chessvision.ai.core.capture.CaptureService
+import com.chessvision.ai.ui.screens.CalibrateScreen
+import com.chessvision.ai.ui.screens.HistoryScreen
+import com.chessvision.ai.ui.screens.HomeScreen
+import com.chessvision.ai.ui.screens.LicensesScreen
+import com.chessvision.ai.ui.screens.LiveScreen
+import com.chessvision.ai.ui.screens.ReviewScreen
+import com.chessvision.ai.ui.screens.SettingsScreen
+import com.chessvision.ai.ui.theme.ChessColors
+import com.chessvision.ai.ui.theme.ChessVisionTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val vm: MainViewModel by viewModels()
+
+    private val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            try {
+                ContextCompat.startForegroundService(this, CaptureService.startIntent(this, result.resultCode, data))
+                vm.onCaptureStarted()
+            } catch (t: Throwable) {
+                vm.setMessage("Could not start capture: ${t.message}")
+            }
+        } else {
+            vm.setMessage("Screen capture permission was denied")
+        }
+    }
+
+    private val overlayPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.setMessage(if (Settings.canDrawOverlays(this)) "Overlay permission granted" else "Overlay permission is needed for the floating panel")
+    }
+
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        uri?.let { vm.importScreenshot(it) }
+    }
+
+    private val notificationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onStart() {
+        vm.setCaptureForeground(true)
+        super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.setCaptureForeground(false)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        vm.startEngine()
+        setContent {
+            ChessVisionTheme {
+                Surface(color = ChessColors.Ink, modifier = Modifier.fillMaxSize()) {
+                    ChessVisionRoot(
+                        vm = vm,
+                        onStartCapture = ::startCapture,
+                        onStopCapture = ::stopCapture,
+                        onToggleOverlay = ::toggleOverlay,
+                        onImport = { importLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    )
+                    FirstRunNotice(vm)
+                }
+            }
+        }
+    }
+
+    private fun startCapture() {
+        val settings = vm.settings.value
+        if (settings.overlayEnabled && !Settings.canDrawOverlays(this)) {
+            overlayPermissionLauncher.launch(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            )
+        }
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        val intent = manager.createScreenCaptureIntent()
+        projectionLauncher.launch(intent)
+    }
+
+    private fun stopCapture() {
+        startService(CaptureService.commandIntent(this, CaptureService.ACTION_STOP))
+        vm.onCaptureStopped()
+    }
+
+    private fun toggleOverlay() {
+        startService(CaptureService.commandIntent(this, CaptureService.ACTION_TOGGLE_OVERLAY))
+    }
+}
+
+/**
+ * Said once, before anything else: analysis runs by default, and using it in a rated or
+ * competitive game breaks that game's rules. The switch to pause suggestions lives in Settings.
+ */
+@Composable
+private fun FirstRunNotice(vm: MainViewModel) {
+    val settings by vm.settings.collectAsState()
+    if (settings.reviewModeAcknowledged) return
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text("Training and review only") },
+        text = {
+            Text(
+                "ChessVision reads the board on your screen and analyses it locally with Stockfish. " +
+                    "Live capture is for board recognition unless you explicitly enable solo training. " +
+                    "Using engine suggestions in a rated or competitive game breaks that game's rules. " +
+                    "If you want suggestions to pause by themselves during fast play, turn on the live-play guard in Settings."
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.acknowledgeReviewMode() }) { Text("I understand") }
+        },
+    )
+}
+
+@Composable
+private fun ChessVisionRoot(
+    vm: MainViewModel,
+    onStartCapture: () -> Unit,
+    onStopCapture: () -> Unit,
+    onToggleOverlay: () -> Unit,
+    onImport: () -> Unit,
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val message by vm.message.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(message) {
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            vm.clearMessage()
+        }
+    }
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
+
+    Scaffold(
+        containerColor = ChessColors.Ink,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar(containerColor = ChessColors.Surface) {
+                for (item in Routes.items) {
+                    NavigationBarItem(
+                        selected = currentRoute == item.route,
+                        onClick = {
+                            if (currentRoute != item.route) {
+                                navController.navigate(item.route) {
+                                    popUpTo(Routes.HOME) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
+                        icon = { Text(item.glyph) },
+                        label = { Text(item.label, color = if (currentRoute == item.route) ChessColors.Mint else ChessColors.TextSecondary) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            NavHost(navController = navController, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        vm = vm,
+                        onStartCapture = onStartCapture,
+                        onStopCapture = onStopCapture,
+                        onToggleOverlay = onToggleOverlay,
+                        onImport = onImport,
+                        onOpenReview = { navController.navigate(Routes.REVIEW) },
+                        onOpenCorners = { navController.navigate(Routes.CALIBRATE) },
+                        onSetTraining = { requested ->
+                            context.startService(CaptureService.trainingIntent(context, requested))
+                        },
+                        onOpenHistory = { navController.navigate(Routes.HISTORY) },
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                        onOpenLicenses = { navController.navigate(Routes.LICENSES) },
+                    )
+                }
+                composable(Routes.LIVE) {
+                    LiveScreen(
+                        vm = vm,
+                        onStartCapture = onStartCapture,
+                        onStopCapture = onStopCapture,
+                        onOpenReview = { navController.navigate(Routes.REVIEW) },
+                    )
+                }
+                composable(Routes.CALIBRATE) {
+                    CalibrateScreen(vm = vm, onImport = onImport, onOpenReview = { navController.navigate(Routes.REVIEW) })
+                }
+                composable(Routes.REVIEW) {
+                    ReviewScreen(vm = vm, onBack = { navController.popBackStack() })
+                }
+                composable(Routes.HISTORY) {
+                    HistoryScreen(vm = vm, onOpenEntry = { id ->
+                        vm.setMessage("Session #$id")
+                    })
+                }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(vm = vm, onOpenLicenses = { navController.navigate(Routes.LICENSES) })
+                }
+                composable(Routes.LICENSES) {
+                    LicensesScreen(onBack = { navController.popBackStack() })
+                }
+            }
+        }
+    }
+}
+
+object Routes {
+    const val HOME = "home"
+    const val LIVE = "live"
+    const val REVIEW = "review"
+    const val HISTORY = "history"
+    const val CALIBRATE = "calibrate"
+    const val SETTINGS = "settings"
+    const val LICENSES = "licenses"
+
+    data class Item(val route: String, val label: String, val glyph: String)
+
+    val items = listOf(
+        Item(HOME, "Home", "\u2302"),
+        Item(LIVE, "Live", "\u25C9"),
+        Item(REVIEW, "Review", "\u265E"),
+        Item(CALIBRATE, "Corners", "\u2316"),
+        Item(HISTORY, "History", "\u2637"),
+        Item(SETTINGS, "Settings", "\u2699"),
+    )
+}

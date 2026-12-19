@@ -1,0 +1,82 @@
+package com.chessvision.ai.core.capture
+
+import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.guard.ReviewGuard
+import com.chessvision.ai.core.vision.BoardReader
+import com.chessvision.ai.core.vision.MoveInference
+import com.chessvision.ai.core.vision.PieceClassifier
+import com.chessvision.ai.core.vision.RecognitionResult
+import com.chessvision.ai.core.vision.TemplateBank
+import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.data.SettingsRepository
+
+/**
+ * Runs one captured frame through detection, recognition and tracking.
+ *
+ * This class holds no Android dependencies beyond the settings holder, so the exact same code path
+ * that runs on the phone is the one exercised by the JVM tests.
+ */
+class FrameProcessor(
+    private val bank: TemplateBank,
+    private val visionState: VisionState,
+    private val guard: ReviewGuard,
+    private val settings: SettingsRepository? = null,
+) {
+    private val classifier = PieceClassifier(bank)
+    private var previousBoard: Board? = null
+
+    /** Returns the recognition result, or null when no board was found. */
+    fun process(image: LumaImage, now: Long = System.currentTimeMillis()): RecognitionResult? {
+        visionState.lastLuma = image
+        val started = System.currentTimeMillis()
+        val result = BoardReader.read(image, classifier, previousBoard)
+        val elapsed = System.currentTimeMillis() - started
+        if (result == null) {
+            visionState.capture.value = visionState.capture.value.copy(
+                framesProcessed = visionState.capture.value.framesProcessed + 1,
+                lastFrameAt = now,
+                lastFrameMillis = elapsed,
+                error = null,
+            )
+            return null
+        }
+
+        val previous = previousBoard
+        var tracked = result.board
+        var move = null as com.chessvision.ai.core.chess.Move?
+        if (previous != null) {
+            val track = MoveInference.track(previous, result.board)
+            if (track.changedSquares > 0) {
+                visionState.guard.value = guard.onBoardChanged(now)
+            }
+            if (track.move != null) {
+                move = track.move
+                tracked = track.board
+            }
+        }
+        previousBoard = tracked
+
+        visionState.recognition.value = result
+        visionState.trackedBoard.value = tracked
+        if (move != null) visionState.lastMove.value = move
+        visionState.capture.value = visionState.capture.value.copy(
+            framesProcessed = visionState.capture.value.framesProcessed + 1,
+            lastFrameAt = now,
+            lastFrameMillis = elapsed,
+            error = null,
+        )
+        return result
+    }
+
+    /** Seeds the tracker after a manual correction so the next frame is compared against it. */
+    fun setReferenceBoard(board: Board) {
+        previousBoard = board
+        visionState.trackedBoard.value = board
+    }
+
+    fun resetReference() {
+        previousBoard = null
+    }
+
+    fun confidenceThreshold(): Float = settings?.settings?.value?.confidenceThreshold ?: 0.6f
+}

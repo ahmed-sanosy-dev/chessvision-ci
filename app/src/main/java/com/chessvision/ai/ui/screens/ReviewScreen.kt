@@ -1,0 +1,255 @@
+package com.chessvision.ai.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chessvision.ai.MainViewModel
+import com.chessvision.ai.core.chess.Color as ChessColor
+import com.chessvision.ai.core.chess.Piece
+import com.chessvision.ai.core.chess.PieceType
+import com.chessvision.ai.ui.components.ChessBoardView
+import com.chessvision.ai.ui.components.Panel
+import com.chessvision.ai.ui.components.SectionLabel
+import com.chessvision.ai.ui.theme.ChessColors
+
+/**
+ * Manual board editor. Screen recognition is good but not perfect, so every reading can be
+ * corrected here: tap a square, pick a piece, set the side to move, and load any FEN.
+ */
+@Composable
+fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
+    val board by vm.reviewBoard.collectAsState()
+    val validation by vm.validation.collectAsState()
+    val engine by vm.engineState.collectAsState()
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var brush by remember { mutableStateOf<Piece?>(null) }
+    var fenText by remember { mutableStateOf(board.fen) }
+    var eraseMode by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        Text("Board review", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "FEN: " + board.fen,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = ChessColors.Mint,
+        )
+        Text(
+            "Side to move: " + board.sideToMove.label +
+                " · castling: " + board.castling.fen +
+                " · en passant: " + (board.enPassant?.let { com.chessvision.ai.core.chess.Squares.name(it) } ?: "-"),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = ChessColors.TextSecondary,
+        )
+        Text(
+            "Tap a square, then pick a piece. Corrections also teach the recogniser this board's piece design.",
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = ChessColors.TextSecondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        val engineNow by vm.engineState.collectAsState()
+        val suggestion = engineNow.bestMove?.let {
+            com.chessvision.ai.core.engine.Analysis.parseUci(it, board.fen)
+        }
+        ChessBoardView(
+            board = board,
+            modifier = Modifier.fillMaxWidth(),
+            selectedSquare = selected,
+            reviewSquares = emptySet(),
+            suggestion = suggestion,
+            onSquareTap = { square ->
+                selected = square
+                val piece = brush
+                if (eraseMode) {
+                    vm.setSquare(square, null)
+                } else if (piece != null) {
+                    vm.setSquare(square, piece)
+                }
+            },
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        Panel(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel("Piece palette")
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (type in listOf(PieceType.KING, PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT, PieceType.PAWN)) {
+                        PaletteChip(piece = Piece(type, ChessColor.WHITE), selected = brush == Piece(type, ChessColor.WHITE)) {
+                            brush = Piece(type, ChessColor.WHITE); eraseMode = false
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (type in listOf(PieceType.KING, PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT, PieceType.PAWN)) {
+                        PaletteChip(piece = Piece(type, ChessColor.BLACK), selected = brush == Piece(type, ChessColor.BLACK)) {
+                            brush = Piece(type, ChessColor.BLACK); eraseMode = false
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { eraseMode = true; brush = null }) {
+                        Text(if (eraseMode) "Erasing" else "Erase")
+                    }
+                    OutlinedButton(onClick = { brush = null; eraseMode = false }) { Text("Clear brush") }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Panel(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel("Position")
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SideChip("White to move", board.sideToMove == ChessColor.WHITE) { vm.setSideToMove(ChessColor.WHITE) }
+                    SideChip("Black to move", board.sideToMove == ChessColor.BLACK) { vm.setSideToMove(ChessColor.BLACK) }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = fenText,
+                    onValueChange = { fenText = it },
+                    label = { Text("FEN") },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage("FEN loaded") }) { Text("Load FEN") }
+                    OutlinedButton(onClick = { fenText = board.fen }) { Text("Use current") }
+                    OutlinedButton(onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen }) { Text("Reset") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = validation.summary,
+                    color = if (validation.isLegal) ChessColors.Mint else ChessColors.Danger,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Panel(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel("Analysis")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    engine.score?.toText(board.sideToMove) ?: "Not analysed",
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+                    color = ChessColors.TextPrimary,
+                )
+                Text(
+                    "best ${engine.bestMove ?: "-"}   depth ${engine.depth}",
+                    fontSize = 12.sp,
+                    color = ChessColors.Mint,
+                )
+                engine.principalVariation.takeIf { it.isNotEmpty() }?.let {
+                    Text(it.take(8).joinToString(" "), fontSize = 11.sp, color = ChessColors.TextSecondary)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { vm.analyzeReviewBoard() },
+                        colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
+                    ) { Text("Analyse") }
+                    val guided by vm.guideImage.collectAsState()
+                    if (guided != null) {
+                        val settings by vm.settings.collectAsState()
+                        OutlinedButton(onClick = { vm.learnFromLiveFrame() }, enabled = settings.setupStep == 3 && validation.isLegal) {
+                            Text("Learn from live board")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { vm.learnFromImportedBoard() }) { Text("Learn pieces") }
+                    }
+                    OutlinedButton(onClick = { vm.saveCurrentBoard() }) { Text("Save") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(vm.templateSummary(), fontSize = 11.sp, color = ChessColors.TextSecondary)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = onBack) { Text("Back") }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun PaletteChip(piece: Piece, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) ChessColors.Mint.copy(alpha = 0.22f) else ChessColors.SurfaceHigh)
+            .border(
+                1.dp,
+                if (selected) ChessColors.Mint else ChessColors.Outline,
+                RoundedCornerShape(12.dp),
+            )
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            piece.glyph,
+            fontSize = 24.sp,
+            color = if (piece.color == ChessColor.WHITE) ChessColors.WhitePiece else ChessColors.BlackPiece,
+            fontWeight = FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun SideChip(text: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) ChessColors.Mint.copy(alpha = 0.18f) else ChessColors.SurfaceHigh)
+            .border(1.dp, if (active) ChessColors.Mint else ChessColors.Outline, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(text, fontSize = 12.sp, color = if (active) ChessColors.Mint else ChessColors.TextSecondary)
+    }
+}

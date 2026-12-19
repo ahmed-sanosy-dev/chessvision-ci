@@ -1,0 +1,346 @@
+package com.chessvision.ai.core.vision
+
+import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.chess.Color
+import com.chessvision.ai.core.chess.Piece
+import com.chessvision.ai.core.chess.PositionValidator
+import com.chessvision.ai.core.chess.Squares
+import kotlin.math.abs
+
+/** One full read of a frame. */
+data class RecognitionResult(
+    val board: Board,
+    val quad: BoardQuad,
+    val readings: List<SquareReading>,
+    val rotation: Int,
+    val confidence: Float,
+    val squaresNeedingReview: List<Int>,
+    val detectionScore: Float,
+    val lightMean: Float,
+    val darkMean: Float,
+    val legal: Boolean,
+    val legalProblems: List<String>,
+    /** False when the grid could not be trusted and the read must not be used. */
+    val gridOk: Boolean = true,
+    val gridReason: String = "ok",
+    val gridGapCv: Float = 0f,
+    val gridSquareness: Float = 0f,
+)
+
+/**
+ * Turns a frame into a position.
+ *
+ * Orientation is not assumed: all four board rotations are tried and scored on legality and
+ * recognition confidence, because a phone can capture a board from either side and the capture
+ * region has no inherent "up". Side to move is inferred from the position itself, since it is
+ * not visible in the picture.
+ */
+object BoardReader {
+
+    fun samplePatches(
+        image: LumaImage,
+        quad: BoardQuad,
+        lightMean: Float = 0f,
+        darkMean: Float = 0f,
+    ): List<CellPatch> {
+        val sampler = QuadSampler(quad)
+        val patches = ArrayList<CellPatch>(64)
+        // A 4% inset clears the grid lines while still covering the whole piece, base included.
+        // Cutting the base off would flatten every silhouette into the same shape.
+        val inset = 0.04f
+        // One cell is 1/8 of the board; the inset is 10% of a cell, so each cell's sample window
+        // runs from its own 10% mark to its 90% mark.
+        val span = 1f / 8f
+        val usable = span * (1f - 2f * inset)
+        for (row in 0..7) {
+            for (col in 0..7) {
+                val luma = FloatArray(PieceClassifier.PATCH * PieceClassifier.PATCH)
+                for (py in 0 until PieceClassifier.PATCH) {
+                    for (px in 0 until PieceClassifier.PATCH) {
+                        val u = col * span + span * inset + usable * (px + 0.5f) / PieceClassifier.PATCH
+                        val v = row * span + span * inset + usable * (py + 0.5f) / PieceClassifier.PATCH
+                        val (ix, iy) = sampler.point(u, v)
+                        luma[py * PieceClassifier.PATCH + px] = image.atFloat(ix, iy)
+                    }
+                }
+                // Grid (col,row) with White at the bottom maps to board square (col, 7-row).
+                val isLight = (col + 7 - row) % 2 == 1
+                patches.add(
+                    CellPatch(
+                        square = row * 8 + col,
+                        size = PieceClassifier.PATCH,
+                        luma = luma,
+                        isLightSquare = isLight,
+                        cellSizePx = quad.sideEstimate / 8f,
+                    )
+                )
+            }
+        }
+        return patches
+    }
+
+    /**
+     * Works out what an empty square looks like for each of the board's two square colours.
+     *
+     * Squares alternate, so all cells of one parity share a colour. The reading used for each cell is
+     * the brightness of its *corners*: a piece is drawn in the middle of the square, so the corners
+     * still show the empty square even when a piece fills most of the cell. The median over a parity
+     * is then stable even if some squares carry a highlight.
+     */
+    fun assignBackgrounds(patches: List<CellPatch>): Pair<Float, Float> {
+        // An empty square is flat; a piece always adds edges. So each parity's square colour is the
+        // brightness of its *flattest* cells. Counting the most common value does not work: on a
+        // full board half of each parity carries a piece, and the pieces outvote the squares.
+        val flatPerParity = arrayOf(ArrayList<Float>(32), ArrayList<Float>(32))
+        val meansPerParity = arrayOf(ArrayList<Float>(32), ArrayList<Float>(32))
+        for (patch in patches) {
+            flatPerParity[parityOf(patch)].add(roughness(patch))
+            meansPerParity[parityOf(patch)].add(cellMean(patch))
+        }
+        val colours = FloatArray(2)
+        for (p in 0..1) {
+            val order = flatPerParity[p].indices.sortedBy { flatPerParity[p][it] }
+            val take = kotlin.math.max(4, order.size / 3)
+            var sum = 0f
+            for (i in 0 until take) sum += meansPerParity[p][order[i]]
+            colours[p] = if (take > 0) sum / take else 0f
+        }
+        for (patch in patches) {
+            patch.backgroundMean = colours[parityOf(patch)]
+        }
+        return kotlin.math.max(colours[0], colours[1]) to kotlin.math.min(colours[0], colours[1])
+    }
+
+    private fun parityOf(patch: CellPatch): Int = (patch.square / 8 + patch.square % 8) and 1
+
+    private fun cellMean(patch: CellPatch): Float {
+        var sum = 0f
+        var count = 0
+        for (y in 2 until patch.size - 2) {
+            for (x in 2 until patch.size - 2) {
+                sum += patch.at(x, y)
+                count++
+            }
+        }
+        return if (count > 0) sum / count else 0f
+    }
+
+    /** How much edge energy a cell has; flat cells are empty squares. */
+    private fun roughness(patch: CellPatch): Float {
+        var total = 0f
+        var count = 0
+        for (y in 2 until patch.size - 3) {
+            for (x in 2 until patch.size - 3) {
+                val dx = patch.at(x + 1, y) - patch.at(x - 1, y)
+                val dy = patch.at(x, y + 1) - patch.at(x, y - 1)
+                total += abs(dx) + abs(dy)
+                count++
+            }
+        }
+        return if (count > 0) total / count else 0f
+    }
+
+    /** The empty colour of every cell, taken from the parity model built above. */
+    fun squareColours(patches: List<CellPatch>): FloatArray =
+        FloatArray(patches.size) { patches[it].backgroundMean }
+
+    private fun cornerMean(patch: CellPatch): Float {
+        val n = patch.size
+        val box = (n * 0.20f).toInt().coerceAtLeast(2)
+        var sum = 0f
+        var count = 0
+        for (y in 0 until box) {
+            for (x in 0 until box) {
+                sum += patch.at(x, y); count++
+                sum += patch.at(n - 1 - x, y); count++
+                sum += patch.at(x, n - 1 - y); count++
+                sum += patch.at(n - 1 - x, n - 1 - y); count++
+            }
+        }
+        return if (count > 0) sum / count else 0f
+    }
+
+    private fun median(values: List<Float>): Float {
+        if (values.isEmpty()) return 0f
+        val sorted = values.sorted()
+        return sorted[sorted.size / 2]
+    }
+
+    /** Grid index (row * 8 + col, col = left to right) to board square for a given rotation. */
+    fun squareFor(gridIndex: Int, rotation: Int): Int {
+        val col = gridIndex % 8
+        val row = gridIndex / 8
+        val file: Int
+        val rank: Int
+        when (rotation and 3) {
+            0 -> { file = col; rank = 7 - row }
+            1 -> { file = row; rank = col }
+            2 -> { file = 7 - col; rank = row }
+            else -> { file = 7 - row; rank = 7 - col }
+        }
+        return Squares.of(file, rank)
+    }
+
+    /** One read, with the reason kept even when the grid was rejected. */
+    fun readOutcome(
+        image: LumaImage,
+        classifier: PieceClassifier,
+        previous: Board? = null,
+        forcedQuad: BoardQuad? = null,
+        forcedRotation: Int? = null,
+        requireGrid: Boolean = true,
+    ): Pair<RecognitionResult?, String> =
+        readInternal(image, classifier, previous, forcedQuad, forcedRotation, requireGrid)
+
+    fun read(
+        image: LumaImage,
+        classifier: PieceClassifier,
+        previous: Board? = null,
+        forcedQuad: BoardQuad? = null,
+        forcedRotation: Int? = null,
+        requireGrid: Boolean = true,
+    ): RecognitionResult? = readInternal(image, classifier, previous, forcedQuad, forcedRotation, requireGrid).first
+
+    private fun readInternal(
+        image: LumaImage,
+        classifier: PieceClassifier,
+        previous: Board?,
+        forcedQuad: BoardQuad?,
+        forcedRotation: Int?,
+        requireGrid: Boolean,
+    ): Pair<RecognitionResult?, String> {
+        val detection = if (forcedQuad != null) {
+            val (light, dark) = BoardDetector.cellColours(image, forcedQuad)
+            BoardDetection(forcedQuad, 1f, light, dark)
+        } else {
+            BoardDetector.detect(image) ?: return null to "no board found"
+        }
+        // The detector's rectangle is only a starting guess. The grid is built from the board's own
+        // lines; when they do not form an even square grid the read is refused rather than guessed.
+        val aligned = if (forcedQuad != null) {
+            GridAligner.AlignResult(forcedQuad, true, "manual corners")
+        } else {
+            GridAligner.alignDetailed(image, detection.quad)
+        }
+        if (!aligned.ok && requireGrid) return null to aligned.reason
+        val quad = aligned.quad
+        val patches = samplePatches(image, quad)
+        val (lightMean, darkMean) = assignBackgrounds(patches)
+        val colours = squareColours(patches)
+        val readings = classifier.classifyAll(patches, lightMean, darkMean, colours)
+
+        val rotations = forcedRotation?.let { listOf(it) } ?: listOf(0, 1, 2, 3)
+        var bestRotation = 0
+        var bestScore = -Float.MAX_VALUE
+        var bestBoard = Board.EMPTY
+        var bestLegal = false
+        var bestProblems = emptyList<String>()
+
+        for (rotation in rotations) {
+            val board = buildBoard(readings, rotation)
+            val validation = PositionValidator.validate(board)
+            val confidence = meanConfidence(readings)
+            val kings = board.count(com.chessvision.ai.core.chess.PieceType.KING, Color.WHITE) +
+                board.count(com.chessvision.ai.core.chess.PieceType.KING, Color.BLACK)
+            var score = confidence
+            if (validation.isLegal) score += 1.2f
+            score += kings * 0.35f
+            score -= validation.problems.size * 0.30f
+            // Orientation is decided by chess, not by pixel confidence: a pawn on the first or last
+            // rank, or a side with no king, means the board is being read upside down or sideways.
+            score -= backRankPawns(board) * 0.9f
+            if (rotation == 0) score += 0.08f
+            if (previous != null) {
+                val similarity = placementSimilarity(previous, board)
+                score += similarity * 0.8f
+            }
+            if (score > bestScore) {
+                bestScore = score
+                bestRotation = rotation
+                bestBoard = board
+                bestLegal = validation.isLegal
+                bestProblems = validation.problems
+            }
+        }
+
+        val withTurn = bestBoard.copy(sideToMove = PositionValidator.inferSideToMove(bestBoard))
+        val review = readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) }
+        return RecognitionResult(
+            board = withTurn,
+            quad = quad,
+            readings = readings,
+            rotation = bestRotation,
+            confidence = meanConfidence(readings),
+            squaresNeedingReview = review.sorted(),
+            detectionScore = detection.score,
+            lightMean = lightMean,
+            darkMean = darkMean,
+            legal = bestLegal,
+            legalProblems = bestProblems,
+            gridOk = aligned.ok,
+            gridReason = aligned.reason,
+            gridGapCv = aligned.gapCv,
+            gridSquareness = aligned.squareness,
+        ) to aligned.reason
+    }
+
+    private fun backRankPawns(board: Board): Int {
+        var count = 0
+        for (square in 0..63) {
+            val piece = board.pieceAt(square) ?: continue
+            if (piece.type != com.chessvision.ai.core.chess.PieceType.PAWN) continue
+            val rank = Squares.rank(square)
+            if (rank == 0 || rank == 7) count++
+        }
+        return count
+    }
+
+    fun buildBoard(readings: List<SquareReading>, rotation: Int): Board {
+        val squares = MutableList<Piece?>(Squares.COUNT) { null }
+        for (reading in readings) {
+            if (!reading.occupied) continue
+            val type = reading.type ?: continue
+            val color = reading.color ?: continue
+            squares[squareFor(reading.square, rotation)] = Piece(type, color)
+        }
+        return Board(squares)
+    }
+
+    fun meanConfidence(readings: List<SquareReading>): Float {
+        if (readings.isEmpty()) return 0f
+        var total = 0f
+        for (r in readings) total += if (r.occupied) r.confidence else 1f
+        return total / readings.size
+    }
+
+    private fun placementSimilarity(a: Board, b: Board): Float {
+        var same = 0
+        for (i in 0..63) if (a.squares[i] == b.squares[i]) same++
+        return same / 64f
+    }
+
+    /**
+     * Learns one template per occupied square from a board the user has confirmed, so later
+     * captures of the same theme classify exactly instead of by shape heuristics.
+     */
+    fun learnTemplates(
+        image: LumaImage,
+        quad: BoardQuad,
+        board: Board,
+        rotation: Int,
+        classifier: PieceClassifier,
+        bank: TemplateBank,
+    ): Int {
+        val patches = samplePatches(image, quad)
+        val (light, dark) = assignBackgrounds(patches)
+        var learned = 0
+        for (patch in patches) {
+            val square = squareFor(patch.square, rotation)
+            val piece = board.pieceAt(square) ?: continue
+            val vector = classifier.patchVector(patch)
+            bank.learn(piece.type, piece.color, vector, cellSizePx = quad.sideEstimate / 8f)
+            learned++
+        }
+        return learned
+    }
+}

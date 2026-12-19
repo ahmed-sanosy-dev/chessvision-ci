@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChessVision AI</string>
+    <string name="capture_channel_name">Screen capture</string>
+</resources>
