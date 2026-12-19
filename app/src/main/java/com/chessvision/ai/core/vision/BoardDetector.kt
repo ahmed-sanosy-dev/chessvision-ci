@@ -80,7 +80,10 @@ object BoardDetector {
         // The phase is settled; now place the whole grid. Fitting the nine line positions together
         // (offset and spacing by least squares) is what gets the edges to sub-pixel: moving each
         // edge on its own is thrown off by pieces sitting on the outer lines.
-        quad = fitGrid(image, quad) ?: refine(image, quad)
+        // The profile fit resolves the board's real extent (nine evenly spaced peaks with nothing
+        // beyond them), which is the one thing the interior checker score cannot do. The nine-line
+        // least-squares fit is the fallback when the profile has no clear answer.
+        quad = fitGridByProfile(image, quad) ?: fitGrid(image, quad) ?: refine(image, quad)
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
@@ -462,6 +465,81 @@ object BoardDetector {
         edge(quad.x0, quad.y0, quad.x3, quad.y3, 1f, 0f)
         edge(quad.x1, quad.y1, quad.x2, quad.y2, 1f, 0f)
         return if (count > 0) total / count else 0f
+    }
+
+    /**
+     * Finds the grid from the image's own edge profiles.
+     *
+     * For each axis, a profile counts the luma step across every row/column. The board contributes
+     * nine strong, evenly spaced peaks and nothing just outside them, while a grid shifted by whole
+     * cells still has peaks beyond its own edges. Maximising
+     * `sum(peaks inside) - 0.5 * (peaks just outside)` therefore finds the board's real extent and
+     * its spacing to sub-pixel.
+     */
+    private fun fitGridByProfile(image: LumaImage, rough: BoardQuad): BoardQuad? {
+        val cell = rough.sideEstimate / 8f
+        if (cell < 4f) return null
+        val vertical = axisProfile(image, vertical = true)
+        val horizontal = axisProfile(image, vertical = false)
+        val xFit = fitAxisByProfile(vertical, rough.x0, cell) ?: return null
+        val yFit = fitAxisByProfile(horizontal, rough.y0, cell) ?: return null
+        val x0 = xFit.first
+        val y0 = yFit.first
+        val x1 = x0 + 8 * xFit.second
+        val y1 = y0 + 8 * yFit.second
+        if (x0 < 1f || y0 < 1f || x1 >= image.width - 1 || y1 >= image.height - 1) return null
+        if (abs(xFit.second - yFit.second) > 0.25f * max(xFit.second, yFit.second)) return null
+        return BoardQuad(x0, y0, x1, y0, x1, y1, x0, y1)
+    }
+
+    /** Luma step across every column (vertical = true) or row, averaged over the other axis. */
+    private fun axisProfile(image: LumaImage, vertical: Boolean): FloatArray {
+        val n = if (vertical) image.width else image.height
+        val other = if (vertical) image.height else image.width
+        val out = FloatArray(n)
+        for (i in 1 until n - 1) {
+            var acc = 0f
+            for (j in 0 until other) {
+                val a = if (vertical) image.at(i + 1, j) else image.at(j, i + 1)
+                val b = if (vertical) image.at(i - 1, j) else image.at(j, i - 1)
+                acc += abs(a - b)
+            }
+            out[i] = acc / other
+        }
+        return out
+    }
+
+    /** (offset, spacing) that best fits nine evenly spaced peaks, with nothing beyond them. */
+    private fun fitAxisByProfile(profile: FloatArray, expectedOrigin: Float, cell: Float): Pair<Float, Float>? {
+        fun at(position: Float): Float {
+            val i = position.toInt()
+            if (i <= 0 || i >= profile.size - 1) return 0f
+            val frac = position - i
+            return profile[i] * (1 - frac) + profile[i + 1] * frac
+        }
+
+        var bestOrigin = expectedOrigin
+        var bestSpacing = cell
+        var bestScore = -Float.MAX_VALUE
+        var spacing = cell * 0.75f
+        while (spacing <= cell * 1.3f) {
+            var origin = expectedOrigin - 2 * spacing
+            while (origin <= expectedOrigin + 2 * spacing) {
+                var inside = 0f
+                for (k in 0..8) inside += at(origin + k * spacing)
+                val outside = at(origin - spacing) + at(origin + 9 * spacing)
+                val score = inside - 0.5f * outside
+                if (score > bestScore) {
+                    bestScore = score
+                    bestOrigin = origin
+                    bestSpacing = spacing
+                }
+                origin += spacing / 8f
+            }
+            spacing *= 1.02f
+        }
+        if (bestSpacing < cell * 0.5f || bestSpacing > cell * 1.6f) return null
+        return bestOrigin to bestSpacing
     }
 
     /** Mean luma of the light and dark squares, used later as the "empty cell" reference. */
