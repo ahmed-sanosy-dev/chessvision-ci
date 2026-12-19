@@ -258,3 +258,11 @@ CI: private repo `ahmed-sanosy-dev/chessvision-ci`, workflow `.github/workflows/
 (x86_64 API 34 emulator with KVM, BoardLab test app + instrumented tests). Run 50519917566: build
 step green, emulator step running. `ci/emulator.yml.template` is the editable copy (the token in
 the vault has no `workflow` scope, so workflow edits go through the browser agent).
+
+### Cell-phase: two attempts, both measured worse, both reverted
+1. Border-luma score over phase candidates: detection 83% -> 69%. Reverted.
+2. `refine()` widened to +/-1.25 cell, "outermost strong edge wins": detection 83% -> 56.7% (the
+   outermost strong line is often the page edge outside the board, so the quad grows). Reverted.
+The tree is back at the measured best (83% detection, 33.3 of 64 correct). Next idea that has not
+been tried: fit the 8 outer cell colours to the board's own border ring, or resolve phase with the
+four board corners (a shifted grid puts the board's corner arcs/coordinates inside cells).
