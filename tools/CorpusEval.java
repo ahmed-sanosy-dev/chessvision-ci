@@ -32,6 +32,8 @@ public class CorpusEval {
             rows.add(new Row(p[0], p[1], p[2], p[3], Integer.parseInt(p[4])));
         }
         if (rows.size() > max) rows = rows.subList(0, max);
+        SyntheticTemplates.INSTANCE.load(Files.readAllBytes(Path.of("app/src/main/assets/synthetic_templates.bin")));
+        System.out.println("synthetic templates: " + SyntheticTemplates.INSTANCE.getBank().getSize());
 
         Map<String, int[]> bySet = new LinkedHashMap<>();
         Map<String, int[]> byTheme = new LinkedHashMap<>();
@@ -74,6 +76,10 @@ public class CorpusEval {
             bump(bySet, row.set(), true, correct);
             bump(byTheme, row.theme(), true, correct);
             bump(byCell, String.valueOf(row.cell()), true, correct);
+            if (frames <= 6) {
+                int[] bb = nonWhiteBox(image);
+                System.out.printf("   quad=%s  trueBox=[%d,%d,%d,%d]%n", r.getQuad(), bb[0], bb[1], bb[2], bb[3]);
+            }
             System.out.printf("%-45s %2d/64 correct  %2d wrong  rot=%d %4d ms  %s%n",
                 row.file(), correct, 64 - correct, r.getRotation(), ms, r.getLegal() ? "" : "ILLEGAL");
         }
@@ -105,6 +111,22 @@ public class CorpusEval {
             System.out.printf("  %-10s n=%3d detected=%3d meanCorrect=%.1f%n",
                 e.getKey(), v[0], v[1], (double) v[2] / Math.max(1, v[0]));
         }
+    }
+
+    /** Bounding box of everything that is not the white page background. */
+    static int[] nonWhiteBox(LumaImage img) {
+        int minX = img.getWidth(), minY = img.getHeight(), maxX = 0, maxY = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if (img.at(x, y) < 240) {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        return new int[]{minX, minY, maxX, maxY};
     }
 
     static LumaImage load(File f) throws Exception {

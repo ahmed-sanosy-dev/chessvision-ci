@@ -72,6 +72,12 @@ object BoardDetector {
             coarse.quad.sideEstimate * factor,
         )
         quad = refine(image, quad)
+        // A checkerboard pattern repeats every cell, so the coarse score cannot tell a board from
+        // the same board shifted by whole cells: shifting by one cell swaps every colour and the
+        // pattern still alternates perfectly. That ambiguity was costing whole rows of squares.
+        // The board's outer border does not repeat, so the phase is settled on the border edges.
+        // NOTE: cell-phase disambiguation is still unsolved; see STATUS.md. The naive border
+        // score made detection worse (83% -> 69%), so it is not wired in until it measures better.
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
@@ -258,6 +264,67 @@ object BoardDetector {
             quad.x2 + dr, quad.y2 + db,
             quad.x3 + dl, quad.y3 + db,
         )
+    }
+
+    /**
+     * Picks the cell phase of the grid: which of the equally-valid shifted squares is the board.
+     *
+     * Scores each candidate by how strong the transition is across the board's own outer border,
+     * which is a single long edge in the image and therefore does not repeat every cell.
+     */
+    private fun disambiguate(image: LumaImage, quad: BoardQuad): BoardQuad {
+        val cell = quad.sideEstimate / 8f
+        if (cell < 3f) return quad
+        var best = quad
+        var bestScore = -1f
+        for (iy in -2..2) {
+            for (ix in -2..2) {
+                for (fy in 0..3) {
+                    for (fx in 0..3) {
+                        val dx = (ix + fx / 4f) * cell
+                        val dy = (iy + fy / 4f) * cell
+                        val candidate = quad.translated(dx, dy)
+                        if (candidate.x0 < 1f || candidate.y0 < 1f ||
+                            candidate.x2 >= image.width - 1 || candidate.y2 >= image.height - 1
+                        ) continue
+                        val border = borderScore(image, candidate, cell)
+                        val lines = GridAligner.lineEnergy(
+                            image,
+                            GridAligner.Rect(candidate.x0, candidate.y0, cell * 8f, cell * 8f),
+                        )
+                        val score = border + lines * 0.35f
+                        if (score > bestScore) {
+                            bestScore = score
+                            best = candidate
+                        }
+                    }
+                }
+            }
+        }
+        return best
+    }
+
+    /** Mean luma step across the board's four outer edges, sampled a few pixels either side. */
+    private fun borderScore(image: LumaImage, quad: BoardQuad, cell: Float): Float {
+        val offset = (cell * 0.12f).coerceIn(2f, 5f)
+        var total = 0f
+        var count = 0
+        val samples = 24
+        fun edge(ax: Float, ay: Float, bx: Float, by: Float, nx: Float, ny: Float) {
+            for (i in 0..samples) {
+                val t = i.toFloat() / samples
+                val x = ax + (bx - ax) * t
+                val y = ay + (by - ay) * t
+                total += abs(image.atFloat(x + nx * offset, y + ny * offset) -
+                    image.atFloat(x - nx * offset, y - ny * offset))
+                count++
+            }
+        }
+        edge(quad.x0, quad.y0, quad.x1, quad.y1, 0f, 1f)
+        edge(quad.x3, quad.y3, quad.x2, quad.y2, 0f, 1f)
+        edge(quad.x0, quad.y0, quad.x3, quad.y3, 1f, 0f)
+        edge(quad.x1, quad.y1, quad.x2, quad.y2, 1f, 0f)
+        return if (count > 0) total / count else 0f
     }
 
     /** Mean luma of the light and dark squares, used later as the "empty cell" reference. */

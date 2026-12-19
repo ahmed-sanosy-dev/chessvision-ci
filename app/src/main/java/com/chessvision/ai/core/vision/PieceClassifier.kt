@@ -63,6 +63,8 @@ class PieceClassifier(private val bank: TemplateBank) {
         private const val MIN_INK_RATIO = 0.035f
         private const val MIN_CORE_COVERAGE = 0.08f
         private const val TEMPLATE_ACCEPT = 0.80f
+        /** Minimum NCC for a template rendered from open-source artwork to be believed. */
+        private const val SYNTHETIC_ACCEPT = 0.72f
     }
 
     fun classifyAll(
@@ -137,6 +139,28 @@ class PieceClassifier(private val bank: TemplateBank) {
     fun classify(patch: CellPatch, lightMean: Float, darkMean: Float, squareColour: Float): SquareReading {
         val size = patch.size
         val boardContrast = abs(lightMean - darkMean).coerceAtLeast(12f)
+
+        // No board of this user's has been taught yet: match against the templates rendered from
+        // open-source piece artwork instead. A flat square has almost no structure and cannot match
+        // anything, so it is called empty before the matcher runs.
+        if (bank.size == 0 && SyntheticTemplates.bank.size > 0) {
+            val flat = max(2.2f, boardContrast * 0.045f)
+            if (patchStd(patch) < flat) {
+                return empty(patch.square, inkRatio = 0f, confidence = 0.9f)
+            }
+            val match = SyntheticTemplates.bank.classifyAny(patchVector(patch), patch.cellSizePx)
+            if (match != null && match.third >= SYNTHETIC_ACCEPT) {
+                return SquareReading(
+                    square = patch.square,
+                    occupied = true,
+                    color = match.second,
+                    type = match.first,
+                    confidence = match.third.coerceAtMost(0.95f),
+                    needsReview = match.third < 0.80f,
+                    inkRatio = 0f,
+                )
+            }
+        }
 
         // The empty colour of this square comes from the board's two fitted square colours, picked
         // by the cell's own corners. A ring around the cell is not enough: on themes with large
@@ -389,6 +413,16 @@ class PieceClassifier(private val bank: TemplateBank) {
      * every mask-based variant topped out at 40-48. Brightness and contrast drop out in the
      * normalisation, so a template carries the piece's shape and its position inside the square.
      */
+    /** Standard deviation of the cell's raw luma: near zero means an empty, flat square. */
+    fun patchStd(patch: CellPatch): Float {
+        var mean = 0f
+        for (v in patch.luma) mean += v
+        mean /= patch.luma.size
+        var variance = 0f
+        for (v in patch.luma) variance += (v - mean) * (v - mean)
+        return sqrt(variance / patch.luma.size)
+    }
+
     fun patchVector(patch: CellPatch): FloatArray {
         val out = FloatArray(patch.size * patch.size)
         var mean = 0f
