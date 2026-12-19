@@ -72,12 +72,14 @@ object BoardDetector {
             coarse.quad.sideEstimate * factor,
         )
         quad = refine(image, quad)
-        // A checkerboard pattern repeats every cell, so the coarse score cannot tell a board from
-        // the same board shifted by whole cells: shifting by one cell swaps every colour and the
-        // pattern still alternates perfectly. That ambiguity was costing whole rows of squares.
-        // The board's outer border does not repeat, so the phase is settled on the border edges.
-        // NOTE: cell-phase disambiguation is still unsolved; see STATUS.md. The naive border
-        // score made detection worse (83% -> 69%), so it is not wired in until it measures better.
+        // A checkerboard repeats every cell, so the coarse score cannot tell the board from the same
+        // board shifted by whole cells. What does not repeat is what lies just OUTSIDE the board: at
+        // the true border that strip is page background, flat; one cell in, the same strip is the
+        // board's own alternating squares. The phase is chosen on that flatness.
+        quad = disambiguate(image, quad)
+        // Sub-cell edge refinement after the phase is settled: the phase search moves in whole
+        // cells, so the edges still need snapping onto the board's own lines.
+        quad = refine(image, quad)
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
@@ -267,64 +269,70 @@ object BoardDetector {
     }
 
     /**
-     * Picks the cell phase of the grid: which of the equally-valid shifted squares is the board.
+     * Chooses the cell phase: which of the equally valid shifted squares is the board.
      *
-     * Scores each candidate by how strong the transition is across the board's own outer border,
-     * which is a single long edge in the image and therefore does not repeat every cell.
+     * Scored by how flat the strip just outside each border is. A strip of page background is flat;
+     * a strip one cell inside the board alternates between two square colours and is not.
      */
     private fun disambiguate(image: LumaImage, quad: BoardQuad): BoardQuad {
         val cell = quad.sideEstimate / 8f
-        if (cell < 3f) return quad
+        if (cell < 4f) return quad
         var best = quad
-        var bestScore = -1f
-        for (iy in -2..2) {
-            for (ix in -2..2) {
-                for (fy in 0..3) {
-                    for (fx in 0..3) {
-                        val dx = (ix + fx / 4f) * cell
-                        val dy = (iy + fy / 4f) * cell
-                        val candidate = quad.translated(dx, dy)
-                        if (candidate.x0 < 1f || candidate.y0 < 1f ||
-                            candidate.x2 >= image.width - 1 || candidate.y2 >= image.height - 1
-                        ) continue
-                        val border = borderScore(image, candidate, cell)
-                        val lines = GridAligner.lineEnergy(
-                            image,
-                            GridAligner.Rect(candidate.x0, candidate.y0, cell * 8f, cell * 8f),
-                        )
-                        val score = border + lines * 0.35f
-                        if (score > bestScore) {
-                            bestScore = score
-                            best = candidate
-                        }
-                    }
+        var bestScore = -Float.MAX_VALUE
+        // The coarse score ties across whole cells, so the hit can be several cells off; the window
+        // has to cover that or the true phase is never even considered.
+        for (iy in -4..4) {
+            for (ix in -4..4) {
+                if (ix == 0 && iy == 0) continue
+                val candidate = quad.translated(ix * cell, iy * cell)
+                if (candidate.x0 - cell < 1f || candidate.y0 - cell < 1f ||
+                    candidate.x2 + cell >= image.width - 1 || candidate.y2 + cell >= image.height - 1
+                ) continue
+                // The board's own cells are two alternating colours just inside the border, and
+                // page background is flat just outside it. A candidate that sits outside the board
+                // is flat on both sides, so flatness alone would drift away from the board; the
+                // inside term pulls it back onto the board's own squares.
+                val inside = edgeRoughness(image, candidate, cell, inward = true)
+                val outside = edgeRoughness(image, candidate, cell, inward = false)
+                val score = inside - outside
+                if (score > bestScore) {
+                    bestScore = score
+                    best = candidate
                 }
             }
         }
         return best
     }
 
-    /** Mean luma step across the board's four outer edges, sampled a few pixels either side. */
-    private fun borderScore(image: LumaImage, quad: BoardQuad, cell: Float): Float {
-        val offset = (cell * 0.12f).coerceIn(2f, 5f)
+    /** Mean absolute deviation of the strip just outside the four borders. */
+    private fun edgeRoughness(image: LumaImage, quad: BoardQuad, cell: Float, inward: Boolean): Float {
+        val sign = if (inward) 1f else -1f
+        val offset = cell * 0.45f
         var total = 0f
         var count = 0
-        val samples = 24
+        val samples = 20
         fun edge(ax: Float, ay: Float, bx: Float, by: Float, nx: Float, ny: Float) {
+            val values = FloatArray(samples + 1)
             for (i in 0..samples) {
                 val t = i.toFloat() / samples
-                val x = ax + (bx - ax) * t
-                val y = ay + (by - ay) * t
-                total += abs(image.atFloat(x + nx * offset, y + ny * offset) -
-                    image.atFloat(x - nx * offset, y - ny * offset))
+                values[i] = image.atFloat(
+                    ax + (bx - ax) * t - nx * offset * sign,
+                    ay + (by - ay) * t - ny * offset * sign,
+                )
+            }
+            var mean = 0f
+            for (v in values) mean += v
+            mean /= values.size
+            for (v in values) {
+                total += abs(v - mean)
                 count++
             }
         }
-        edge(quad.x0, quad.y0, quad.x1, quad.y1, 0f, 1f)
+        edge(quad.x0, quad.y0, quad.x1, quad.y1, 0f, -1f)
         edge(quad.x3, quad.y3, quad.x2, quad.y2, 0f, 1f)
-        edge(quad.x0, quad.y0, quad.x3, quad.y3, 1f, 0f)
+        edge(quad.x0, quad.y0, quad.x3, quad.y3, -1f, 0f)
         edge(quad.x1, quad.y1, quad.x2, quad.y2, 1f, 0f)
-        return if (count > 0) total / count else 0f
+        return if (count > 0) total / count else Float.MAX_VALUE
     }
 
     /** Mean luma of the light and dark squares, used later as the "empty cell" reference. */

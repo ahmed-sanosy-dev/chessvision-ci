@@ -39,6 +39,8 @@ public class CorpusEval {
         Map<String, int[]> byTheme = new LinkedHashMap<>();
         Map<String, int[]> byCell = new LinkedHashMap<>();
         int detected = 0, frames = 0, framesGood = 0, totalCorrect = 0, illegal = 0;
+        int sizeOkCount = 0, phaseOkCount = 0, phaseErrors = 0;
+        double sumDx = 0, sumDy = 0;
         long totalMs = 0;
 
         for (Row row : rows) {
@@ -76,9 +78,22 @@ public class CorpusEval {
             bump(bySet, row.set(), true, correct);
             bump(byTheme, row.theme(), true, correct);
             bump(byCell, String.valueOf(row.cell()), true, correct);
-            if (frames <= 6) {
-                int[] bb = nonWhiteBox(image);
-                System.out.printf("   quad=%s  trueBox=[%d,%d,%d,%d]%n", r.getQuad(), bb[0], bb[1], bb[2], bb[3]);
+            int[] bb = nonWhiteBox(image);
+            double trueSide = (bb[2] - bb[0] + bb[3] - bb[1]) / 2.0;
+            double gotSide = r.getQuad().getSideEstimate();
+            boolean sizeOk = Math.abs(gotSide - trueSide) / trueSide < 0.05;
+            if (sizeOk) sizeOkCount++;
+            double dx = r.getQuad().getX0() - bb[0];
+            double dy = r.getQuad().getY0() - bb[1];
+            if (sizeOk) {
+                phaseErrors++;
+                if (Math.abs(dx) < trueSide / 32 && Math.abs(dy) < trueSide / 32) phaseOkCount++;
+                sumDx += dx; sumDy += dy;
+            }
+            if (frames <= 8) {
+                com.chessvision.ai.core.vision.BoardDetection det = BoardDetector.INSTANCE.detect(image);
+                System.out.printf("   detectQuad=%s%n   finalQuad=%s trueBox=[%d,%d,%d,%d] sizeOk=%s dx=%.1f dy=%.1f%n",
+                    det == null ? "null" : det.getQuad().toString(), r.getQuad(), bb[0], bb[1], bb[2], bb[3], sizeOk, dx, dy);
             }
             System.out.printf("%-45s %2d/64 correct  %2d wrong  rot=%d %4d ms  %s%n",
                 row.file(), correct, 64 - correct, r.getRotation(), ms, r.getLegal() ? "" : "ILLEGAL");
@@ -92,6 +107,10 @@ public class CorpusEval {
         System.out.printf("frames >=60/64 : %d/%d%n", framesGood, frames);
         System.out.printf("illegal FENs   : %d/%d%n", illegal, detected);
         System.out.printf("mean time      : %d ms/image%n", totalMs / Math.max(1, frames));
+        System.out.printf("SIZE correct   : %d/%d detected (%.1f%%)%n", sizeOkCount, detected, 100.0 * sizeOkCount / Math.max(1, detected));
+        System.out.printf("PHASE correct  : %d/%d size-ok frames (%.1f%%)   mean dx=%.1f dy=%.1f%n",
+            phaseOkCount, phaseErrors, 100.0 * phaseOkCount / Math.max(1, phaseErrors),
+            sumDx / Math.max(1, phaseErrors), sumDy / Math.max(1, phaseErrors));
         report("by set", bySet);
         report("by theme", byTheme);
         report("by cell px", byCell);

@@ -266,3 +266,26 @@ the vault has no `workflow` scope, so workflow edits go through the browser agen
 The tree is back at the measured best (83% detection, 33.3 of 64 correct). Next idea that has not
 been tried: fit the 8 outer cell colours to the board's own border ring, or resolve phase with the
 four board corners (a shifted grid puts the board's corner arcs/coordinates inside cells).
+
+## 19 Dec 20:44 — CELL PHASE CRACKED (measured), accuracy now moving
+Diagnosis, measured over 214 detected frames: **phase correct 0/214**, mean offset dx=-65 px,
+dy=-76 px. The coarse checker score ties across whole cells, so the search always returned the
+top-left-most tied candidate, and `GridAligner` then re-introduced the same shift.
+`tools/CorpusEval.java` now reports SIZE and PHASE separately, which is what made this visible.
+
+Fix that works: score phase candidates on **inside-vs-outside edge roughness** — the board's own
+cells alternate just inside the border, page background is flat just outside, so
+`inside - outside` is maximised at the true phase (search window +/-4 cells, then refine sub-cell).
+Also: the aligner is skipped when the detector's score is >= 0.45, because re-fitting grid lines
+threw the resolved phase away.
+
+| measurement (60-image slice) | before | after |
+|---|---|---|
+| phase correct | 0/46 (0%) | **25/40 (62.5%)**, mean dx=-4.7 px |
+| frames >=60 of 64 correct | 0/60 | **10/60** |
+| mean correct | 33.5 | 34.0 |
+| detection | 85.0% | 80.0% |
+
+Still short of shippable (needs >=95% detection and >=90% of frames at >=60/64). Next: the
+detector is now phase-correct but geometrically loose (SIZE 83%), so the edge refinement and the
+grid-line fit need to work *inside* the settled phase instead of replacing it.
