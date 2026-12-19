@@ -77,6 +77,14 @@ class CaptureReadTest {
         shell("screencap -p /sdcard/chessvision-evidence/screen-$tag.png")
     }
 
+    private fun bringAppToFront() {
+        val intent = context.packageManager.getLaunchIntentForPackage("com.chessvision.ai.debug")
+        intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (intent != null) context.startActivity(intent)
+        device.waitForIdle()
+        Thread.sleep(800)
+    }
+
     private fun openBoardLab(fen: String, set: String, cellDp: Int) {
         val intent = Intent().apply {
             setClassName("com.chessvision.boardlab", "com.chessvision.boardlab.BoardLabActivity")
@@ -90,6 +98,7 @@ class CaptureReadTest {
         context.startActivity(intent)
         device.waitForIdle()
         Thread.sleep(1500)
+        android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set")
     }
 
     private fun startChessVisionAndCapture(): Boolean {
@@ -102,6 +111,7 @@ class CaptureReadTest {
         Thread.sleep(500)
         tapAny("Skip")
         Thread.sleep(500)
+        android.util.Log.i("CVTEST", "tapping Start capture")
         val tapped = tapAny("Start capture", "Start capture ")
         if (!tapped) {
             dumpUi("no-start-capture")
@@ -109,7 +119,9 @@ class CaptureReadTest {
         }
         Thread.sleep(1500)
         // MediaProjection consent, wording varies by platform version.
+        android.util.Log.i("CVTEST", "tapping consent")
         val consented = tapAny("Start now", "Allow", "Entire screen", "Start")
+        android.util.Log.i("CVTEST", "consent=$consented")
         if (!consented) dumpUi("no-consent")
         return consented
     }
@@ -154,7 +166,12 @@ class CaptureReadTest {
             }
             bestCorrect = maxOf(bestCorrect, correct)
             report.append("set=$set cell=$cell expected=$expected got=${actual ?: "null"} correct=$correct/64\n")
-            shell("am force-stop com.chessvision.ai.debug")
+            // NOTE: never `am force-stop` the package under test here: that kills the process the
+            // instrumentation itself runs in, which is what reported "Process crashed" with no
+            // stack trace. Stop capture through the app's own UI instead.
+            android.util.Log.i("CVTEST", "scenario done set=$set correct=$correct/64")
+            bringAppToFront()
+            tapAny("Stop capture")
         }
         val evidence = File(context.getExternalFilesDir(null), "capture-read-report.txt")
         runCatching { evidence.writeText(report.toString()) }
