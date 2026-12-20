@@ -1386,3 +1386,35 @@ Against the four hand-labelled frames:
 end is the result dialog, which should be refused.
 
 Fixtures still exact, `v2_100` still 62/64.
+
+## The two Learn buttons, and what the 0.98 gate actually proves
+
+`BoardReader.learnTemplates` is the path both UI buttons take. It now snaps and samples exactly like the
+read path, learns each template at the patch's own cell size (the old code used the whole board's
+`sideEstimate / 8`), reads the frame back under 9 shifts and 3 scales, and returns `(learned, agreement)`.
+`MainViewModel` saves only at `TEMPLATE_SAVE_GATE` (0.98), clears the bank otherwise, and the message tells
+the user the check is a consistency check.
+
+Measured with `tools/LearnUi.java` against the shipping classes (JVM harness, not the emulator):
+
+| frame | templates learned | agreement | bank re-reads its own frame |
+|---|---|---|---|
+| v2_100 | 32 | 1.000 | exact FEN, legal |
+| v2_40 | 32 | 1.000 | exact FEN, legal |
+| v2_130 | 31 | 1.000 | exact FEN, legal |
+
+**The negative, written down:** the gate cannot detect a wrong confirmation. A board with a8 confirmed as a
+knight also scores 1.000 and re-reads legally, because a patch always matches the template learned from
+itself. A real generalisation check was tried (learn from the light squares, test on the dark ones) and it
+scored 0.43-0.53 with a bank that could not read its own frame, so it was reverted: one template per piece
+type is not enough to classify unseen squares. What the gate does catch is a broken mapping, snap or patch
+size - the 0.774 case that could not read its own frame at all.
+
+## The emulator test is flaky, and that is measured
+
+`CaptureReadTest` passed 6/6 on `0dc2a6f`. Commit `17ce5d4` differs from it only in `STATUS.md`, and the same
+test failed there with `set=cb cell=60 expected=<start position> got=null correct=0/64`: no board read at all
+in the first scenario. Same code, different result, so the failure is the emulator (it dims and loses the
+foreground app between scenarios), not the reader. The test now reopens the board and looks once more before
+failing a scenario, and logs the retry's read. Until a run passes with the recording attached, no number from
+this test counts as evidence.
