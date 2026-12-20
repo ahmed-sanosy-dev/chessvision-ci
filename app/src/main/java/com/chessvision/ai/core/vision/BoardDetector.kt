@@ -465,6 +465,74 @@ object BoardDetector {
     }
 
     /** Mean luma of the light and dark squares, used later as the "empty cell" reference. */
+
+    /**
+     * Whether a region really is a chessboard, checked before anything is published for it.
+     *
+     * A saved quad is only a rectangle. If the board moves, the app changes, or the capture size
+     * changes, that rectangle still gets read and a FEN comes out of whatever is inside it - the
+     * report has the app publishing `r1R3R1/7R/p7/...` for its own screen. This check is what makes
+     * "board not visible" an honest answer instead of a random position: a board has two alternating
+     * square colours across an even grid, and a rectangle that does not has no business being read.
+     *
+     * Sampled near each cell's corners, not its centre, because a piece covers the middle.
+     */
+    data class BoardCheck(val ok: Boolean, val contrast: Float, val consistency: Float, val reason: String)
+
+    fun checkBoard(image: LumaImage, quad: BoardQuad): BoardCheck {
+        val sampler = QuadSampler(quad)
+        val values = FloatArray(64)
+        for (rank in 0..7) {
+            for (file in 0..7) {
+                val samples = ArrayList<Float>(4)
+                for (fx in floatArrayOf(0.16f, 0.84f)) {
+                    for (fy in floatArrayOf(0.16f, 0.84f)) {
+                        val (cx, cy) = sampler.point((file + fx) / 8f, (rank + fy) / 8f)
+                        var sum = 0f
+                        var count = 0
+                        for (dy in -1..1) {
+                            for (dx in -1..1) {
+                                sum += image.atFloat(cx + dx, cy + dy)
+                                count++
+                            }
+                        }
+                        samples.add(sum / count)
+                    }
+                }
+                samples.sort()
+                // Median of the four corners: one corner on a piece does not move it.
+                values[rank * 8 + file] = (samples[1] + samples[2]) / 2f
+            }
+        }
+        var aSum = 0f; var aCount = 0; var bSum = 0f; var bCount = 0
+        for (rank in 0..7) {
+            for (file in 0..7) {
+                val v = values[rank * 8 + file]
+                if ((rank + file) % 2 == 0) { aSum += v; aCount++ } else { bSum += v; bCount++ }
+            }
+        }
+        val a = if (aCount > 0) aSum / aCount else 0f
+        val b = if (bCount > 0) bSum / bCount else 0f
+        val contrast = abs(a - b)
+        // A board's cells agree with their own parity's colour far better than with the other's.
+        // Counting that, rather than comparing to a midpoint, is what separates a real board from a
+        // flat or unrelated region: a rectangle of UI has one colour and agrees with neither.
+        var agree = 0
+        for (rank in 0..7) {
+            for (file in 0..7) {
+                val v = values[rank * 8 + file]
+                val own = if ((rank + file) % 2 == 0) a else b
+                val other = if ((rank + file) % 2 == 0) b else a
+                if (abs(v - own) <= abs(v - other)) agree++
+            }
+        }
+        val consistency = agree.toFloat() / 64f
+        val ok = contrast >= 12f && consistency >= 0.70f
+        val reason = if (ok) "board"
+        else "not a board: square contrast %.1f, alternating cells %.0f%%".format(contrast, consistency * 100)
+        return BoardCheck(ok, contrast, consistency, reason)
+    }
+
     fun cellColours(image: LumaImage, quad: BoardQuad): Pair<Float, Float> {
         val sampler = QuadSampler(quad)
         var lightSum = 0f; var lightCount = 0

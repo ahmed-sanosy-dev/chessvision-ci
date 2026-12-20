@@ -762,3 +762,24 @@ Fail-closed behaviour, from the test's own log lines:
 So the base for the next version is sound on this evidence: suggestions start off, open only on an
 explicit review request, and are suspended again when moves arrive at live pace. Emulator evidence, not
 a physical device. No new build and no new run were started for this.
+
+## 20 December - P0-2 (part): a saved quad is verified before it is read
+
+`BoardDetector.checkBoard` samples each cell near its four corners (median of four 3x3 patches, so a
+piece over one corner does not move it), fits the two square colours by cell parity, and requires both
+a real contrast between them and cells that agree with their own parity more than with the other. It
+runs on the forced-quad path in `BoardReader.readInternal`, which previously passed
+`detectionScore = 1f` and `gridOk = true` for any rectangle at all.
+
+Measured, JVM harness (`ReadOne`, forced quad, same code path the app uses for saved corners):
+
+| frame | region | before | after |
+|---|---|---|---|
+| `f1_8` | the app's own screen, stale quad | `8/6p1/R7/8/8/8/8/8` (a FEN for a non-board) | `board not visible: not a board: square contrast 0.1, alternating cells 50%` |
+| `v1_30` | the app's own screen, stale quad | `8/8/8/8/8/8/8/8` then refused | `board not visible: not a board: square contrast 1.5, alternating cells 52%` |
+| `v2_40` | real board | read, then refused (9 white pawns) | unchanged: still read, still refused by the legality gate |
+| `v2_100` | real board | legal FEN, 3 wrong cells | unchanged: `rnb1k1nr/pppp1ppp/4p3/8/1b2P2q/3P2P1/PPP2P1P/RNB1KBNQ` |
+| `v2_130` | real board | refused (5 black kings) | unchanged: still refused |
+
+So the check rejects the two non-board regions and does not disturb the three real ones. Still open in
+P0-2: snapping hand-placed corners to the real grid, and storing the quad relative to the frame size.

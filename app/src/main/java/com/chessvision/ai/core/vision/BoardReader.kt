@@ -224,8 +224,13 @@ object BoardReader {
         requireGrid: Boolean,
     ): Pair<RecognitionResult?, String> {
         val detection = if (forcedQuad != null) {
+            // Saved corners are a rectangle, not proof of a board. Verified before use, so a moved
+            // board or a different screen says "board not visible" instead of publishing a FEN for
+            // whatever happens to be inside the rectangle.
+            val check = BoardDetector.checkBoard(image, forcedQuad)
+            if (!check.ok) return null to "board not visible: " + check.reason
             val (light, dark) = BoardDetector.cellColours(image, forcedQuad)
-            BoardDetection(forcedQuad, 1f, light, dark)
+            BoardDetection(forcedQuad, check.consistency, light, dark)
         } else {
             BoardDetector.detect(image) ?: return null to "no board found"
         }
