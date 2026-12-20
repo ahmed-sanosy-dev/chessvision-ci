@@ -258,6 +258,9 @@ class CaptureReadTest {
     private fun boardRect(): IntArray? {
         val node = device.findObject(By.textContains("RECT="))
         val text = node?.text ?: return null
+        // The status line carries the FEN BoardLab is actually showing: without it a wrong read
+        // cannot be told from a helper app that is still showing the previous position.
+        android.util.Log.i("CVTEST", "boardlab status: $text")
         val part = text.substringAfter("RECT=", "").substringBefore(' ').split(',')
         if (part.size != 4) return null
         return part.mapNotNull { it.trim().toIntOrNull() }.toIntArray().takeIf { it.size == 4 }
@@ -272,6 +275,9 @@ class CaptureReadTest {
     }
 
     private fun openBoardLab(fen: String, set: String, cellDp: Int): Boolean {
+        // A fresh process every time: an activity that is already running can keep its first FEN.
+        shell("am force-stop com.chessvision.boardlab")
+        Thread.sleep(500)
         // Started through the shell on purpose: the app under test cannot see another package on
         // Android 11+ (the platform logged "AppsFilter: interaction ... BLOCKED"), so a direct
         // startActivity from the instrumentation left the screen blank and every read came back empty.
