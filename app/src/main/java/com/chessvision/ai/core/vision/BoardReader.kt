@@ -254,6 +254,7 @@ object BoardReader {
         val patches = samplePatches(image, quad)
         val (lightMean, darkMean) = assignBackgrounds(patches)
         val colours = squareColours(patches)
+        classifier.calibrateAccept(patches)
         val rawReadings = classifier.classifyAll(patches, lightMean, darkMean, colours)
         // The two piece colours come from the pieces on this board, not from how bright each one is
         // against its square: a grey piece set reads black otherwise.

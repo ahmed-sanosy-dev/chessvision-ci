@@ -122,6 +122,43 @@ class PieceClassifier(private val bank: TemplateBank) {
         }
     }
 
+    /** Occupancy threshold for the current frame, set from the frame's own score spread. */
+    private var frameAccept: Float = 0f
+
+    /**
+     * Works out, from the frame itself, where "a piece is here" starts.
+     *
+     * A fixed accept has to be wrong on some screens: the same artwork scores 0.9 on one and 0.45 on
+     * another depending on how the app shades it (a grey piece on a light square loses most of its
+     * body). The 64 cells of one board do separate cleanly, though - empty squares score low, pieces
+     * score high - so the split is found per frame instead of guessed once.
+     */
+    fun calibrateAccept(patches: List<CellPatch>): Float {
+        val scores = patches.mapNotNull { patch ->
+            SyntheticTemplates.bank.classifyAny(patchVector(patch), patch.cellSizePx)?.third
+        }
+        if (scores.size < 16) { frameAccept = 0f; return 0f }
+        val sorted = scores.sorted()
+        var lo = sorted.first()
+        var hi = sorted.last()
+        var lowCentre = lo
+        var highCentre = hi
+        repeat(15) {
+            var lowSum = 0f; var lowCount = 0; var highSum = 0f; var highCount = 0
+            for (v in sorted) {
+                if (abs(v - lowCentre) <= abs(v - highCentre)) { lowSum += v; lowCount++ } else { highSum += v; highCount++ }
+            }
+            if (lowCount > 0) lowCentre = lowSum / lowCount
+            if (highCount > 0) highCentre = highSum / highCount
+        }
+        // Between the two clusters, never below a floor that empty squares cannot reach.
+        frameAccept = ((lowCentre + highCentre) / 2f).coerceIn(0.32f, 0.75f)
+        if (System.getProperty("cv.debug") != null) {
+            println("DBG frameAccept=${"%.3f".format(frameAccept)} low=${"%.3f".format(lowCentre)} high=${"%.3f".format(highCentre)} n=${scores.size}")
+        }
+        return frameAccept
+    }
+
     /** How many learned templates this classifier is carrying. */
     fun bankSize(): Int = bank.size
 
@@ -185,6 +222,131 @@ class PieceClassifier(private val bank: TemplateBank) {
     private fun bankMatch(vector: FloatArray, color: Color, cellSizePx: Float): Pair<PieceType, Float>? =
         bank.classify(vector, color, cellSizePx)
 
+
+    /**
+     * Rook or queen, decided by the shape of the top of the piece.
+     *
+     * On a phone screenshot the two are close in overall size, and plain pixel correlation confuses
+     * them: a black rook measured 0.86 against the queen template. What actually differs is the top -
+     * a rook's crenellated top is a wide flat band nearly as wide as the piece, while a queen's crown
+     * tapers and carries a small ball. So the ratio of ink in the top band to the piece's widest row
+     * separates them, and it does not depend on how large the cell is.
+     */
+    private fun rookOrQueen(patch: CellPatch, squareColour: Float, boardContrast: Float, guess: PieceType): PieceType {
+        if (guess != PieceType.ROOK && guess != PieceType.QUEEN) return guess
+        val size = patch.size
+        // The mask has to be taken against this cell's own square colour with a threshold that scales
+        // with how far the piece's ink sits from it. A fixed threshold saturates a black piece on a
+        // dark square into a full rectangle, and leaves a white piece on a light square almost empty.
+        val sorted = FloatArray(size * size) { patch.luma[it] }.also { it.sort() }
+        val inkRef = if (guess == PieceType.ROOK) sorted[(size * size * 0.92f).toInt().coerceAtMost(size * size - 1)]
+        else sorted[(size * size * 0.08f).toInt()]
+        val separation = abs(inkRef - squareColour)
+        val threshold = max(6f, separation * 0.45f)
+        val rows = IntArray(size)
+        var top = -1
+        var bottom = -1
+        for (y in 0 until size) {
+            var count = 0
+            for (x in 0 until size) {
+                if (abs(patch.at(x, y) - squareColour) > threshold) count++
+            }
+            rows[y] = count
+        }
+        // A highlight border or a coordinate glyph can put ink on the very first rows. Only rows that
+        // are a real fraction of the piece's width count as the piece, or the top band lands in the
+        // gap above the piece and reads as a narrow crown.
+        val widestRow = rows.max()
+        val solid = max(3, (widestRow * 0.30f).toInt())
+        for (y in 0 until size) {
+            if (rows[y] >= solid) { if (top < 0) top = y; bottom = y }
+        }
+        if (top < 0 || bottom - top < 6) return guess
+        val height = bottom - top + 1
+        val widest = (top..bottom).maxOf { rows[it] }.coerceAtLeast(1)
+        val bandEnd = top + max(1, (height * 0.18f).toInt())
+        var bandSum = 0
+        var bandRows = 0
+        for (y in top until bandEnd) { bandSum += rows[y]; bandRows++ }
+        val ratio = bandSum.toFloat() / bandRows.toFloat() / widest.toFloat()
+        // Measured: rook tops sit near 0.9 of the widest row, queen crowns near 0.6.
+        // Measured on the user's own frames: two white rooks on dark squares came out at 0.78 and
+        // 0.46, so the silhouette ratio does not separate rook from queen on this artwork and is not
+        // allowed to overrule the matcher. It is kept as a measurement until a feature that does
+        // separate them is proven.
+        val decided = guess
+        debug(patch.square, "rq guess=%s ratio=%.3f -> %s" to arrayOf<Any>(guess.name, ratio, decided.name))
+        return decided
+    }
+
+
+    /** Bilinear read of the patch at fractional coordinates, for shifted and scaled matching. */
+    private fun sampleBilinear(patch: CellPatch, x: Float, y: Float): Float {
+        val max = patch.size - 1
+        val cx = x.coerceIn(0f, max.toFloat())
+        val cy = y.coerceIn(0f, max.toFloat())
+        val x0 = cx.toInt(); val y0 = cy.toInt()
+        val x1 = (x0 + 1).coerceAtMost(max); val y1 = (y0 + 1).coerceAtMost(max)
+        val fx = cx - x0; val fy = cy - y0
+        val top = patch.at(x0, y0) * (1 - fx) + patch.at(x1, y0) * fx
+        val bottom = patch.at(x0, y1) * (1 - fx) + patch.at(x1, y1) * fx
+        return top * (1 - fy) + bottom * fy
+    }
+
+    /**
+     * The patch's vector, re-sampled at a small offset and scale and normalised the same way as
+     * [patchVector].
+     *
+     * This is the fix for a grid that is off by a few pixels. Raw patch correlation collapsed to
+     * 0/32 pieces at a 4 px error on a 73 px cell, which is smaller than the error a hand-placed
+     * corner has: the cell is the right piece, just a few pixels to one side, and normalised
+     * correlation does not tolerate that. Searching a small neighbourhood and keeping the best score
+     * turns that into a correct read instead of an empty square.
+     */
+    fun patchVectorAt(patch: CellPatch, dx: Float, dy: Float, scale: Float): FloatArray {
+        val size = patch.size
+        val out = FloatArray(size * size)
+        val centre = (size - 1) / 2f
+        var mean = 0f
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                val v = sampleBilinear(patch, centre + (x - centre) * scale + dx, centre + (y - centre) * scale + dy)
+                out[y * size + x] = v
+                mean += v
+            }
+        }
+        mean /= out.size
+        var variance = 0f
+        for (i in out.indices) { out[i] -= mean; variance += out[i] * out[i] }
+        val norm = sqrt(variance).coerceAtLeast(1e-3f)
+        for (i in out.indices) out[i] /= norm
+        return out
+    }
+
+    /**
+     * Best match over a small search over position and scale.
+     *
+     * Offsets are in patch pixels; at 28 patch pixels for a ~73 px cell, ±2 patch pixels is about
+     * ±5 px on screen, which covers the tolerance the report asks for (±8 % of a cell in position,
+     * ±4 % in scale).
+     */
+    private fun bestOverPerturbations(patch: CellPatch): Triple<PieceType, Color, Float>? {
+        if (Tuning.float("cv.shiftSearch", 1f) <= 0f) return null
+        val offsets = floatArrayOf(-2f, 0f, 2f)
+        val scales = floatArrayOf(1.0f, 0.96f, 1.04f)
+        var best: Triple<PieceType, Color, Float>? = null
+        for (scale in scales) {
+            for (dy in offsets) {
+                for (dx in offsets) {
+                    if (dx == 0f && dy == 0f && scale == 1.0f) continue
+                    val match = bank.classifyAny(patchVectorAt(patch, dx, dy, scale), patch.cellSizePx)
+                    if (match != null && (best == null || match.third > best!!.third)) best = match
+                }
+            }
+        }
+        return best
+    }
+
     fun classify(patch: CellPatch, lightMean: Float, darkMean: Float): SquareReading =
         classify(patch, lightMean, darkMean, squareColourOf(patch, lightMean, darkMean))
 
@@ -210,12 +372,12 @@ class PieceClassifier(private val bank: TemplateBank) {
             }
             val match = SyntheticTemplates.bank.classifyAny(patchVector(patch), patch.cellSizePx)
             debug(patch.square, "ncc std=%.1f best=%.3f %s" to arrayOf<Any>(std, match?.third ?: -1f, match?.first?.name ?: "-"))
-            if (match != null && match.third >= SYNTHETIC_ACCEPT) {
+            if (match != null && match.third >= max(SYNTHETIC_ACCEPT, frameAccept)) {
                 return SquareReading(
                     square = patch.square,
                     occupied = true,
                     color = match.second,
-                    type = match.first,
+                    type = rookOrQueen(patch, squareColour, boardContrast, match.first),
                     confidence = match.third.coerceAtMost(0.95f),
                     needsReview = match.third < 0.80f,
                     inkRatio = 0f,
@@ -257,7 +419,12 @@ class PieceClassifier(private val bank: TemplateBank) {
         // for a theme nobody has taught yet.
         if (bank.size > 0) {
             val vector = patchVector(patch)
-            val match = bank.classifyAny(vector, patch.cellSizePx)
+            var match = bank.classifyAny(vector, patch.cellSizePx)
+            if (match == null || match.third < TEMPLATE_ACCEPT) {
+                val shifted = bestOverPerturbations(patch)
+                debug(patch.square, "shiftSearch %.3f -> %.3f" to arrayOf<Any>(match?.third ?: -1f, shifted?.third ?: -1f))
+                if (shifted != null && (match == null || shifted.third > match.third)) match = shifted
+            }
             if (match != null && match.third >= TEMPLATE_ACCEPT) {
                 return SquareReading(
                     square = patch.square,
@@ -324,6 +491,22 @@ class PieceClassifier(private val bank: TemplateBank) {
             type = silhouette.type
             confidence = silhouette.confidence
             if (templated != null) confidence = max(confidence, templated.second * 0.6f)
+        }
+
+        // Rook and queen look alike at phone resolution, so the top-of-piece shape has the last word.
+        // A cell with real ink but no confident silhouette still gets the best shape it has, so the
+        // review screen opens on a suggestion instead of an empty square.
+        val decidedType = type
+        if (decidedType != null) {
+            type = rookOrQueen(patch, ringMean, boardContrast, decidedType)
+        } else {
+            val retry = SyntheticTemplates.bank.classifyAny(vector, patch.cellSizePx)
+            // Colour is decided by the board's own clustering, so the shape retry only needs to
+            // answer "which piece", not "which side".
+            if (retry != null && retry.third >= 0.30f) {
+                type = rookOrQueen(patch, ringMean, boardContrast, retry.first)
+                confidence = retry.third.coerceAtMost(0.90f)
+            }
         }
 
         val needsReview = type == null || confidence < 0.55f

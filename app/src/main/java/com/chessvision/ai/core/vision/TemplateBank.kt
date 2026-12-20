@@ -127,15 +127,26 @@ class TemplateBank(initial: List<Entry> = emptyList()) {
 
     fun counts(): Map<String, Int> = entries.groupingBy { "${it.color.name.first()}${it.type.letter.uppercase()}" }.eachCount()
 
+    /**
+     * Correlation weighted towards the top of the piece.
+     *
+     * A rook and a queen share a body and a base; what separates them is the crown across the top
+     * third. On a phone screen at a few dozen pixels a plain whole-cell correlation lets the shared
+     * body outvote the crown (measured: an h4 rook read as a queen), so the top of the piece counts
+     * double and the rest counts once.
+     */
     private fun correlation(a: FloatArray, b: FloatArray): Float {
         if (a.size != b.size) return -1f
+        val dim = sqrt(a.size.toFloat()).toInt().coerceAtLeast(1)
+        val topRows = (dim * 0.45f).toInt().coerceAtLeast(1)
         var dot = 0f
         var na = 0f
         var nb = 0f
         for (i in a.indices) {
-            dot += a[i] * b[i]
-            na += a[i] * a[i]
-            nb += b[i] * b[i]
+            val weight = if (i / dim < topRows) 2f else 1f
+            dot += weight * a[i] * b[i]
+            na += weight * a[i] * a[i]
+            nb += weight * b[i] * b[i]
         }
         val denom = sqrt(na) * sqrt(nb)
         return if (denom < 1e-6f) -1f else dot / denom
