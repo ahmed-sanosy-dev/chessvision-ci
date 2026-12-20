@@ -1,5 +1,6 @@
 package com.chessvision.ai
 
+import androidx.compose.ui.unit.sp
 import com.chessvision.ai.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -215,7 +216,18 @@ private fun ChessVisionRoot(
                             }
                         },
                         icon = { Text(item.glyph) },
-                        label = { Text(stringResource(item.label), color = if (currentRoute == item.route) ChessColors.Mint else ChessColors.TextSecondary) },
+                        // Six items on a phone leave about 60 dp for each label, and the Arabic labels are
+                        // longer than the English ones, so they were being cut mid-word (report U-6).
+                        label = {
+                            Text(
+                                stringResource(item.label),
+                                color = if (currentRoute == item.route) ChessColors.Mint else ChessColors.TextSecondary,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                 }
             }
