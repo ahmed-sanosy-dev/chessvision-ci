@@ -1137,3 +1137,28 @@ Reader regression check after all of the above (JVM harness): `real_app_start` a
 
 Not done in this pass: Arabic localisation (U-8) and the RTL/layout fixes (U-5, U-6), the overlay capture
 exclusion (P0-6), and the HUD resize/collapse. Those are the next pass.
+
+## 20 December - P0-6: the overlay really does corrupt the read (measured), repair attempt did not converge
+
+Reproduced in the harness instead of on a device: the app's own arrow (e2-e4) and two square highlights
+were drawn on `v2_100` at the size the overlay uses, and the frame was read again.
+
+| frame | result |
+|---|---|
+| `v2_100` clean | legal FEN, 62/64 |
+| `v2_100` with arrow + two highlights drawn on the board | **refused: BLACK has 9 pawns** |
+
+So the overlay does not just look wrong, it changes the reading - exactly what the report says.
+
+An attempt to fix it by declaring the covered cells unknown (`ignored: Set<Int>` threaded into
+`readInternal`, those cells marked uncertain, and the continuity repair moved before the legality gate) was
+implemented and measured: the overlay frame still refused with the same reason. The repair only inherits
+cells below 0.90 confidence and only when the result is reachable from the previous position; an arrow
+crossing a cell changes it enough that the repaired board still was not reachable. Reverted, because it
+changed a public signature used by every harness and bought nothing.
+
+What the next attempt should do instead: the overlay layer itself should be hidden for the capture instant
+(`View.INVISIBLE` around the capture, restored after), which removes the corruption at the source instead of
+trying to read around it, and the test the report asks for - the same board read with and without the
+overlay drawn - is then a straight comparison. That needs a device or emulator to confirm the timing, so it
+belongs in a run that can build and run the instrumented tests.
