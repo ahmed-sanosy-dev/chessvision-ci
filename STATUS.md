@@ -1474,3 +1474,11 @@ artifacts contained test reports and nothing else. The test command now writes i
 `ImportReadTest` decodes a real screen frame with BitmapFactory, exactly as the import path does, and runs the
 shipping reader on it on the emulator. That measures the reader, the classifier and the board maths on a real
 Android system even while the projection is unusable.
+
+## The black frames were System UI, not the reader
+
+`screen-1-home.png` from run 50690973173, taken right after the app was launched, is a "System UI isn't
+responding" dialog. With System UI wedged the app never reaches the foreground, the screenshot after the tests
+is the launcher, and every MediaProjection frame comes back mean=0. That also explains why waking the display
+and stopping screenrecord changed nothing. The workflow now sets `hide_error_dialogs 1` and
+`anr_show_background 0` before anything else.
