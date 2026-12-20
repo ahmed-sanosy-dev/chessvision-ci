@@ -1058,3 +1058,34 @@ So the parent's premise for this experiment does not hold on the evidence: the s
 different theme from the three frames being measured. Learning is the right mechanism (it is exact when
 the theme matches), but it needs a start-position frame **in the same app and theme** as the boards that
 have to be read.
+
+## 20 December - learning from three start-position screenshots: the 3x3 table
+
+Three start-position screenshots from the user (one per theme), each learned with its own corners, then
+each bank read the three measurement frames. JVM harness (`LearnRead`), default accept (0.80).
+
+| bank | learned | v2_40 | v2_100 | v2_130 |
+|---|---|---|---|---|
+| 1 grey board, flat white silhouettes (`image-279a0b40`, corners 54,223,467) | start FEN exact, 23 templates | refused, 0 kings | refused, 0 kings | refused, 0 kings |
+| 2 brown board, stone pieces (`image-15676af0`, detector corners) | start FEN exact, 24 templates | 58/64, legal | 59/64, legal | 60/64, legal |
+| 3 wood board, stone pieces (`image-d990b5b6`, detector corners) | start FEN exact, 32 templates | refused, 0 kings | refused, 0 kings | refused, 0 kings |
+| **no bank (shipping default)** | - | **64/64** | **62/64** | **62/64** |
+
+At `cv.templateAccept=0.65`: bank 2 gives 62/64, 60/64, refused; banks 1 and 3 unchanged (all refused).
+
+So:
+- **Learning works**: every bank reads its own start frame exactly.
+- **Learning does not beat the synthetic bank** on these three frames, at either accept. The best learned
+  result is 60/64 against 64/62/62 for the built-in templates.
+- **Theme 2 (brown board, stone pieces) is the one that matches the measurement frames** - it is the only
+  bank that transfers at all, and it is the same piece set drawn on `v2_100`. Themes 1 and 3 transfer
+  nothing.
+
+Two attempts to make the learned templates transfer better were measured and reverted:
+- subtracting the square colour from the patch (background-free templates): no change in the table;
+- cropping the piece to its bounding box before matching (scale-free templates): the match scores for
+  white pieces rose from 0.17-0.44 to 0.36-0.84, but the table did not improve and it **broke
+  `real_app_e4`**, which had read exactly before. Reverted; the fixtures read exactly again.
+
+The detector finds the board on themes 2 and 3 and reports `no board` on theme 1 (and on the video's own
+start frame), which is why theme 1 needs hand-placed corners.
