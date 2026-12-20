@@ -857,3 +857,18 @@ The shipping default is `cv.snapCorners=0`: the snapper is in the tree, measured
 not yet better than using the saved quad as it is. Next step for this item is a scoring term that pins
 the phase (for example scoring all 8 candidate phases and requiring a single clear maximum), not another
 threshold change.
+
+## 20 December - baseline against hand-labelled ground truth
+
+`testdata/user_frames.md` holds the FEN for each of the user's three frames, labelled square by square
+from the images before any classifier work. `tools/compare_fen.py` diffs a read FEN against it.
+
+Baseline, JVM harness (`ReadOne`, quad as recorded in the ground-truth file), default settings:
+
+| frame | result | squares correct | wrong squares |
+|---|---|---|---|
+| `v2_40` | refused: WHITE has 9 pawns | not scored (no FEN published) | e6 pawn read as white |
+| `v2_100` | legal FEN published | **61/64** | h4 rook read as queen, d1 queen read as empty, h1 rook read as queen |
+| `v2_130` | refused: Black has 5 kings | not scored (no FEN published) | several black pieces read as kings |
+
+Legal-FEN rate on the three frames: 1 of 3. This is the number every later change is measured against.
