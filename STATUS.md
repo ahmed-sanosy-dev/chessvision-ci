@@ -1254,3 +1254,31 @@ frames: 1 of 4 readable; `v2_100` 62/64; both fixtures exact).
 Two rounds of classifier work have now been measured and failed to separate the confused pieces on this
 artwork (the first: patch-space features - mask, edge profile, silhouette ratio, parity, crown band; the
 second: this descriptor). Per the parent's rule, the next decision is the owner's.
+
+## 20 December - trained classifier, first round: measured, worse, wiring reverted
+
+`ml/train.py` trains a small network on the only cells whose contents are known for certain: the three
+start-position screenshots, 12 pieces per colour per theme = 96 labelled cells, augmented 60 ways each
+(shift +-2 px, scale 0.9-1.1, brightness, noise) = 5760 samples. Architecture: 32x32 grayscale of the piece
+cropped to its own ink box, 64 hidden units, 6 outputs (K Q R B N P); colour is not the model's job, it
+stays with the eroded ink core that was measured to work. Weights are 264 KB, exported as
+`app/src/main/assets/piece_model.bin` with the forward pass in `PieceModel.kt` - the build machine has no
+TensorFlow, so this is plain weights rather than TFLite. Training reached 1.000 on the augmented set.
+
+Wired as the primary classifier and measured at four confidence thresholds:
+
+| threshold | four ground-truth frames | `v2_100` | fixtures |
+|---|---|---|---|
+| 0.55 | all refused, 0 kings | refused, 2 kings | both refused |
+| 0.70 | all refused, 0 kings | refused, 2 kings | `e4` refused |
+| 0.85 | all refused, 0 kings | refused, 2 kings | `e4` refused |
+| 0.95 | all refused, 0 kings | refused, 2 kings | `e4` refused |
+
+Worse at every threshold, including on frames the patch matcher already read exactly. The wiring is
+reverted; the model, the training script and the asset stay in the tree as the basis for a next round, and
+`PieceModel` is loaded by nothing.
+
+Three classifier approaches have now been measured and failed on this artwork: hand-built patch features,
+a hand-built 44-number shape descriptor, and a trained small network on 96 start-position cells. The one
+thing that measurably works is learning the user's own theme from a real start-position frame: 93 legal
+FENs across the 163-frame match, against 1 with the built-in templates.

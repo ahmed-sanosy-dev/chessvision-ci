@@ -17,6 +17,7 @@ public class ReadOne {
         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
         LumaImage luma = LumaImage.Companion.fromArgb(argb, w, h);
         SyntheticTemplates.INSTANCE.load(new FileInputStream("app/src/main/assets/synthetic_templates.bin").readAllBytes());
+        PieceModel.INSTANCE.load(new FileInputStream("app/src/main/assets/piece_model.bin").readAllBytes());
         System.out.println("synthetic bank size = " + SyntheticTemplates.INSTANCE.getBank().getSize());
         BoardQuad quad = BoardQuad.Companion.square(x, y, side);
         PieceClassifier classifier = new PieceClassifier(new TemplateBank());
