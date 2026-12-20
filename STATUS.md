@@ -471,3 +471,30 @@ the mirror buffer holds a screen that was never actually painted that way.
 Next step is a screenshot taken through UiAutomator (`SCREEN <tag> part=N b64=...`), so the app's
 capture path and the real screen can be compared. If the screen is correct and the app's frame is
 not, the capture path is the bug. If both are broken, BoardLab is.
+
+## 2026-12-20 08:39 - the helper app, not the reader: white boxes and a stale FEN
+
+Run 50588470778 (90c8255) logged a UiAutomator screenshot beside the app's own frame. Both show the
+same thing, so the capture path is faithful and the reader was reading what was really on screen:
+
+    rank 8   [brown square][rook][knight][bishop][queen][king][bishop][knight]   <- white background
+    rank 7   eight pawns on white background
+    ranks 3-6  a clean 145/219 checkerboard, board edge x=24, cell 129.75
+
+Two faults in BoardLab, both proven by that picture:
+
+1. Its piece assets (`boardlab/src/main/res/drawable-nodpi/*.png`) are 256x256 RGBA with an OPAQUE
+   WHITE background - corner pixel (255,255,255,255). Every piece cell is a white box painted over
+   the square, so the square colours a reader needs are gone wherever a piece stands. They came from
+   the same `magick <svg> -background none` mistake that was fixed in the corpus generators.
+2. `BoardLabActivity` had no `onNewIntent`, so the mid-game `am start` landed on the running instance
+   and the start position stayed on screen. Every mid-position number reported so far (46/64) was the
+   start position scored against a mid FEN.
+
+Both are fixed here: the 108 assets are regenerated from the alpha-correct artwork (lowercase names,
+which is what `bitmapFor` asks for) and the activity recreates itself on a new intent.
+
+What this means for the reader: the app read `1rnbqkbn` off a screen that really showed the back rank
+shifted one cell, so that read was correct. The only reader errors visible in the cell grid are the
+four knights read as kings (b1, g1, b8, g8), which is a classifier confusion, not geometry. The
+one-cell-shift hunt was chasing a helper-app rendering fault.
