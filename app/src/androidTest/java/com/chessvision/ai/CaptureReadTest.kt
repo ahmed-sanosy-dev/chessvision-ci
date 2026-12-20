@@ -70,6 +70,45 @@ class CaptureReadTest {
         return false
     }
 
+    /** Logs what the analysis image actually contains, and saves it as a greyscale PNG. */
+    private fun inspectAnalysisImage(tag: String) {
+        runCatching {
+            val luma = (context as ChessVisionApp).container.visionState.lastLuma ?: run {
+                android.util.Log.i("CVTEST", "lastLuma=null")
+                return
+            }
+            var sum = 0.0
+            var sumSq = 0.0
+            var min = 255
+            var max = 0
+            for (v in luma.data) {
+                sum += v
+                sumSq += v.toDouble() * v
+                if (v < min) min = v
+                if (v > max) max = v
+            }
+            val n = luma.data.size.toDouble()
+            val mean = sum / n
+            val std = Math.sqrt((sumSq / n) - mean * mean)
+            android.util.Log.i(
+                "CVTEST",
+                "analysis image ${luma.width}x${luma.height} mean=%.1f std=%.1f min=%d max=%d"
+                    .format(mean, std, min, max)
+            )
+            val bitmap = android.graphics.Bitmap.createBitmap(luma.width, luma.height, android.graphics.Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(luma.data.size) { i ->
+                val v = luma.data[i]
+                android.graphics.Color.rgb(v, v, v)
+            }
+            bitmap.setPixels(pixels, 0, luma.width, 0, 0, luma.width, luma.height)
+            val dir = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "evidence")
+            dir.mkdirs()
+            java.io.FileOutputStream(java.io.File(dir, "analysis-$tag.png")).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+        }
+    }
+
     /** Saves the exact frame the app recognised, so a wrong read can be seen, not guessed. */
     private fun saveCapturedFrame(tag: String) {
         runCatching {
@@ -225,6 +264,7 @@ class CaptureReadTest {
                 }
                 Thread.sleep(1000)
             }
+            inspectAnalysisImage(if (fen == startFen) "start" else "mid")
             saveCapturedFrame(if (fen == startFen) "start" else "mid")
             val expected = fen.substringBefore(' ')
             val actual = got?.substringBefore(' ')

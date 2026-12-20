@@ -44,10 +44,15 @@ def ensure_pieces(cache="/tmp/sets"):
                                 "-depth", "8", f"PNG32:{out}"], check=True)
 
 
-def cell_patch(art, background):
+SCALES = [1.0, 0.94, 0.86]   # piece size relative to the cell, as apps draw it
+
+
+def cell_patch(art, background, scale=1.0):
     cell = Image.new("RGB", (CELL, CELL), background)
-    piece = art.resize((CELL, CELL), Image.LANCZOS)
-    cell.paste(piece, (0, 0), piece)
+    side = max(4, int(round(CELL * scale)))
+    piece = art.resize((side, side), Image.LANCZOS)
+    offset = (CELL - side) // 2
+    cell.paste(piece, (offset, offset), piece)
     margin = int(round(CELL * INSET))
     inner = cell.crop((margin, margin, CELL - margin, CELL - margin))
     return inner.resize((DIM, DIM), Image.LANCZOS)
@@ -77,10 +82,11 @@ def main():
                     continue
                 art = Image.open(path).convert("RGBA")
                 for pi, bg in enumerate(BACKGROUNDS):
-                    vec = to_vector(cell_patch(art, bg))
-                    if vec is None:
-                        continue
-                    entries.append((ti, ci, pi, vec))
+                    for scale in SCALES:
+                        vec = to_vector(cell_patch(art, bg, scale))
+                        if vec is None:
+                            continue
+                        entries.append((ti, ci, pi, vec))
     with open(out_path, "wb") as fh:
         fh.write(b"CVT1")
         fh.write(struct.pack("<HH", DIM, len(entries)))
