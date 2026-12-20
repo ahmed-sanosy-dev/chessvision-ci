@@ -409,7 +409,16 @@ object BoardReader {
                     MoveGen.legalMoves(previous).any {
                         MoveGen.applyMove(previous, it).placementFen() == board.placementFen()
                     }
-            if (!reachable(bestBoard)) {
+            // Repair only a board that cannot exist. Two frames two seconds apart can contain several
+            // moves, so "not reachable in one move" is normal, not a defect: repairing on that overwrote
+            // correct cells with the previous position (measured: the last frame of the user's match read
+            // 57/64 in the chain and 64/64 on its own).
+            // Flag, never repair, a legal board that is not one move from the previous position: frames are
+            // seconds apart and can contain several moves, so this is information for the caller, not a
+            // defect to fix. Repairing on it overwrote correct cells (measured: the last frame read 57/64 in
+            // the chain and 64/64 on its own).
+            if (bestLegal && !reachable(bestBoard)) continuityOk = false
+            if (!bestLegal) {
                 var repaired = bestBoard
                 for (reading in readings) {
                     if (reading.confidence >= 0.90f) continue
