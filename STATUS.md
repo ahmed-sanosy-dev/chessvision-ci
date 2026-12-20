@@ -1317,3 +1317,36 @@ came from. The verification gate is doing its job - this bank should not be save
 button would help only if the bank it produces were good.
 
 Fixtures remain exact and `v2_100` remains 62/64 after both fixes.
+
+## 20 December - learning from a confirmed board now works: 146 of 154 frames, and the bug was an index
+
+`verifyBank` on the learning frame was 0.774, which the parent correctly called a bug in the learning path
+rather than a property of the piece set. It was one bug: **the patch grid and the board's squares are
+numbered differently.** Patches come from the image, so grid index 0 is the top-left cell (rank 8 for a
+board seen from White); `Board.pieceAt` numbers squares from a1. The learner compared the patch of one cell
+with the piece on a different square, so a third of the "failures" were squares where the piece it expected
+was somewhere else entirely, and their patches were flat.
+
+With the mapping fixed (`square = (7 - row) * 8 + col`), measured on frame 0010 with its hand-checked
+position:
+
+| measure | before the fix | after |
+|---|---|---|
+| verification agreement on the learning frame | 0.774 | **1.000** |
+| re-reading the learning frame | refused (White has 0 kings) | **exact** |
+| frames 0010-0163 legal | 32 of 154 | **146 of 154** |
+| flagged unconfirmed | 23 | 47 |
+| refused | 122 | 8 |
+
+Against the four hand-labelled frames:
+
+| frame | squares correct |
+|---|---|
+| 0010 | **64/64** |
+| 0060 | 63/64 (a knight invented on g8) |
+| 0110 | **64/64** |
+| 0162 | 57/64 (the last frames are shifted: the read has the king on d6 where the truth has it on f6) |
+
+248 of 256 squares across the four. The last frame is the one that still matters for the end-of-game
+claim, and it is not right yet - the shift there is a geometry problem, not a piece problem, and it is the
+next thing to look at.

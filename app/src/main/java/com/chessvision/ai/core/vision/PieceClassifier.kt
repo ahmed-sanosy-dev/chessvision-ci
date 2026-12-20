@@ -600,9 +600,14 @@ class PieceClassifier(private val bank: TemplateBank) {
     fun learnFromConfirmedBoard(patches: List<CellPatch>, board: Board, lightMean: Float, darkMean: Float): Int {
         if (patches.size != 64) return 0
         var learned = 0
-        for (square in 0..63) {
+        for (gridIndex in 0..63) {
+            // The patch grid starts at the top-left of the image (rank 8 for a board seen from White),
+            // while the board's squares are numbered from a1. Mixing the two was why half the squares
+            // "failed" verification: the patch at a grid cell was compared with the piece on a different
+            // board square.
+            val square = (7 - gridIndex / 8) * 8 + (gridIndex % 8)
             val piece = board.pieceAt(square) ?: continue
-            val patch = patches[square]
+            val patch = patches[gridIndex]
             val squareColour = squareColourOf(patch, lightMean, darkMean)
             bank.learn(piece.type, piece.color, patchVector(patch), patch.cellSizePx)
             learned++
@@ -621,10 +626,11 @@ class PieceClassifier(private val bank: TemplateBank) {
         if (bank.size == 0) return 0f
         var agree = 0
         var total = 0
-        for (square in 0..63) {
+        for (gridIndex in 0..63) {
+            val square = (7 - gridIndex / 8) * 8 + (gridIndex % 8)
             val piece = board.pieceAt(square) ?: continue
             total++
-            val patch = patches[square]
+            val patch = patches[gridIndex]
             var matched = false
             for (dx in floatArrayOf(-1f, 0f, 1f)) {
                 for (dy in floatArrayOf(-1f, 0f, 1f)) {
@@ -640,6 +646,13 @@ class PieceClassifier(private val bank: TemplateBank) {
                 if (matched) break
             }
             if (matched) agree++
+            else if (System.getProperty("cv.debugVerify") != null) {
+                val self = bank.classifyAny(patchVector(patch), patch.cellSizePx)
+                println("DBG verify sq=%d want=%s %s got=%s %s %.3f bank=%d vec=%d stored=%d".format(
+                    square, piece.color.name, piece.type.name,
+                    self?.second?.name ?: "-", self?.first?.name ?: "-", self?.third ?: -1f,
+                    bank.size, patchVector(patch).size, bank.snapshot().firstOrNull()?.vector?.size ?: -1))
+            }
         }
         return if (total > 0) agree.toFloat() / total else 0f
     }
