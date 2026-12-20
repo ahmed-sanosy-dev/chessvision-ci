@@ -95,6 +95,21 @@ class CaptureReadTest {
                 "analysis image ${luma.width}x${luma.height} mean=%.1f std=%.1f min=%d max=%d"
                     .format(mean, std, min, max)
             )
+            // Geometry evidence: a coarse profile of the whole frame tells where the board really
+            // starts, how wide its cells are and whether the quad the app used is offset from it.
+            // A one-cell offset shows up as a profile whose square boundaries do not line up with
+            // quad origin + k * (side / 8).
+            val step = 10
+            val midY = luma.height / 2
+            val rowVals = (0 until luma.width step step).map { luma.at(it, midY) }
+            rowVals.chunked(27).forEachIndexed { i, chunk ->
+                android.util.Log.i("CVTEST", "PROFILE-H y=$midY part=$i v=${chunk.joinToString(",")}")
+            }
+            val midX = luma.width / 2
+            val colVals = (0 until luma.height step step).map { luma.at(midX, it) }
+            colVals.chunked(27).forEachIndexed { i, chunk ->
+                android.util.Log.i("CVTEST", "PROFILE-V x=$midX part=$i v=${chunk.joinToString(",")}")
+            }
             val bitmap = android.graphics.Bitmap.createBitmap(luma.width, luma.height, android.graphics.Bitmap.Config.ARGB_8888)
             val pixels = IntArray(luma.data.size) { i ->
                 val v = luma.data[i]
