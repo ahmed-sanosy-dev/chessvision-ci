@@ -1282,3 +1282,38 @@ Three classifier approaches have now been measured and failed on this artwork: h
 a hand-built 44-number shape descriptor, and a trained small network on 96 start-position cells. The one
 thing that measurably works is learning the user's own theme from a real start-position frame: 93 legal
 FENs across the 163-frame match, against 1 with the built-in templates.
+
+## 20 December - learning from a user-confirmed board (option 1), measured
+
+New entry points: `PieceClassifier.learnFromConfirmedBoard` learns one template per occupied square of a
+board the user vouches for (any position, not just the start), and `PieceClassifier.verifyBank` re-reads
+that same frame under shifts of +-1 patch pixel and scales of 0.97/1.00/1.03 and reports the share of
+pieces that come back unchanged. `BoardReader.learnFromConfirmed` wires both together and returns
+`(learned, agreement)`, so a caller saves the bank only when the agreement is high.
+
+Two bugs were found and fixed while measuring:
+1. The learn path sampled the raw quad while the read path snaps it, so templates learned from a frame did
+   not match the very same frame (agreement 0.742, and its own board came back with a black king on e1).
+   The learn path now snaps identically.
+2. The colour clustering overrode the learned templates' colours, which on this flat piece set inverts and
+   produced "White has 0 kings" on a correctly learned board. With a learned bank the template's own colour
+   now stands.
+
+Measured, learning from frame 0010 with its hand-checked position, then reading frames 0010-0163:
+
+| measure | value |
+|---|---|
+| pieces learned | 31 |
+| verification agreement on the learning frame | **0.774** (below any sane save threshold) |
+| frames | 154 |
+| legal FENs | 32 |
+| flagged unconfirmed | 23 |
+| refused | 122 |
+| final position reached | no |
+
+So learning from a confirmed mid-game board is **worse** than learning from the theme's start screenshot
+(93 of 163 legal), and its own verification says so: 0.774 agreement means the bank cannot read the frame it
+came from. The verification gate is doing its job - this bank should not be saved - and the numbers say the
+button would help only if the bank it produces were good.
+
+Fixtures remain exact and `v2_100` remains 62/64 after both fixes.
