@@ -161,4 +161,5 @@
     <string name="licence_chessjs_body">Legal-move generation and FEN handling follow the rules used by chess.js, Copyright (c) 2025 Jeff Hlywa, BSD-2-Clause licence. The Kotlin implementation here is original code written for this project.\nSource: https://github.com/jhlywa/chess.js</string>
     <string name="licence_chessmenthol_body">Reviewed for reference: https://github.com/ChessMenthol/ChessMenthol. That repository could not be reached during development, so no code from it is included.</string>
     <string name="licence_androidx_body">Compose, Room, Lifecycle, Navigation and Activity are Apache License 2.0, Copyright The Android Open Source Project.</string>
+    <string name="review_mode_notice">ChessVision reads the board on your screen and analyses it locally with Stockfish. Live capture is for board recognition unless you explicitly enable solo training. Using engine suggestions in a rated or competitive game breaks that game\'s rules. If you want suggestions to pause by themselves during fast play, turn on the live-play guard in Settings.</string>
 </resources>

@@ -161,4 +161,5 @@
     <string name="licence_chessjs_body">توليد النقلات القانونية والتعامل مع FEN بيتبعوا القواعد اللي بيستخدمها chess.js، حقوق النشر (c) 2025 Jeff Hlywa، رخصة BSD-2-Clause. تنفيذ Kotlin هنا كود أصلي مكتوب للمشروع ده.\nالمصدر: https://github.com/jhlywa/chess.js</string>
     <string name="licence_chessmenthol_body">اتشاف للمرجعية: https://github.com/ChessMenthol/ChessMenthol. الريبو ده ماكانش متاح أثناء التطوير، فمفيش كود منه متضمّن.</string>
     <string name="licence_androidx_body">Compose وRoom وLifecycle وNavigation وActivity تحت Apache 2.0، حقوق النشر لمشروع أندرويد المفتوح المصدر.</string>
+    <string name="review_mode_notice">ChessVision بيقرا الرقعة اللي على شاشتك ويحللها على جهازك بـStockfish. الالتقاط المباشر للتعرّف على الرقعة إلا لو شغّلت التدريب الفردي بنفسك. استخدام اقتراحات المحرك في مباراة مصنّفة أو تنافسية بيخالف قواعد اللعبة. ولو عايز الاقتراحات تتوقف لوحدها وقت اللعب السريع، شغّل حماية اللعب المباشر من الإعدادات.</string>
 </resources>

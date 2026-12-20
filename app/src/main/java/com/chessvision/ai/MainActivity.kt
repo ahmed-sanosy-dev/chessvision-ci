@@ -163,10 +163,7 @@ private fun FirstRunNotice(vm: MainViewModel) {
         title = { Text(stringResource(R.string.training_review_only)) },
         text = {
             Text(
-                "ChessVision reads the board on your screen and analyses it locally with Stockfish. " +
-                    "Live capture is for board recognition unless you explicitly enable solo training. " +
-                    "Using engine suggestions in a rated or competitive game breaks that game's rules. " +
-                    "If you want suggestions to pause by themselves during fast play, turn on the live-play guard in Settings."
+                stringResource(R.string.review_mode_notice)
             )
         },
         confirmButton = {
