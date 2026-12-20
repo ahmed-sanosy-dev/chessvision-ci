@@ -621,3 +621,12 @@ coordinates drawn inside the edge squares). Nothing in that image was drawn by t
 The initial-position rule is exact on the back ranks (all eight, not seven) and only tolerates
 occupied cells in the edge columns of the middle ranks, where apps draw coordinates. A looser rule
 read a position with one pawn moved as the initial position, which the second frame caught.
+
+## 2026-12-20 12:50 - the 32/64 was a black frame, not a bad read
+
+Run 50612018169 (55a3217) failed: start 64/64, mid 32/64. The mid scenario's CELLGRID shows every
+cell at luma 22 - a black frame. The emulator had dimmed its screen between scenarios, so the reader
+correctly reported an empty board against a mid-game FEN.
+
+The test now keeps the screen awake (`svc power stayon true` plus a wake keyevent) and refuses to
+score a frame whose mean brightness is below 40, waiting for a real frame instead.

@@ -35,6 +35,10 @@ class CaptureReadTest {
     @Before
     fun prepare() {
         device = UiDevice.getInstance(instrumentation)
+        // The emulator dims and then blanks the screen between scenarios; a blank frame reads as an
+        // empty board (measured: a mid-game scenario scored 32/64 on a frame whose every cell was 22).
+        shell("svc power stayon true")
+        shell("input keyevent KEYCODE_WAKEUP")
         shell("pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS")
         shell("appops set com.chessvision.ai.debug SYSTEM_ALERT_WINDOW allow")
         // Put the app straight into a usable state: the first-run notice, the setup guide and the
@@ -428,6 +432,18 @@ class CaptureReadTest {
             var previous: String? = null
             var stable = 0
             while (System.currentTimeMillis() < deadline) {
+                val luma = container.visionState.lastLuma
+                val brightness = luma?.let { img ->
+                    var sum = 0.0
+                    for (v in img.data) sum += v
+                    sum / img.data.size
+                } ?: 0.0
+                if (brightness < 40.0) {
+                    // A blank or dimmed screen is not a board: keep waiting instead of scoring it.
+                    android.util.Log.i("CVTEST", "frame too dark (mean=%.0f), waiting".format(brightness))
+                    Thread.sleep(700)
+                    continue
+                }
                 val result = container.visionState.recognition.value
                 if (result != null) {
                     val now = result.board.fen
