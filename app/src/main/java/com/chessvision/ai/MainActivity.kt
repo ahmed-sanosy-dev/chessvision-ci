@@ -1,5 +1,7 @@
 package com.chessvision.ai
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -51,6 +53,19 @@ import com.chessvision.ai.ui.theme.ChessColors
 import com.chessvision.ai.ui.theme.ChessVisionTheme
 
 class MainActivity : ComponentActivity() {
+
+    /**
+     * The app is Arabic-first: the screens render from `values-ar` and the layout runs right to left,
+     * whatever the device locale is. Latin digits stay in FEN, evaluation and depth (they are chess
+     * notation, not prose); dates and times are Arabic.
+     */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val locale = java.util.Locale("ar", "EG")
+        val config = android.content.res.Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
 
     private val vm: MainViewModel by viewModels()
 
@@ -144,7 +159,7 @@ private fun FirstRunNotice(vm: MainViewModel) {
     if (settings.reviewModeAcknowledged) return
     AlertDialog(
         onDismissRequest = { },
-        title = { Text("Training and review only") },
+        title = { Text(stringResource(R.string.training_review_only)) },
         text = {
             Text(
                 "ChessVision reads the board on your screen and analyses it locally with Stockfish. " +
@@ -154,7 +169,7 @@ private fun FirstRunNotice(vm: MainViewModel) {
             )
         },
         confirmButton = {
-            TextButton(onClick = { vm.acknowledgeReviewMode() }) { Text("I understand") }
+            TextButton(onClick = { vm.acknowledgeReviewMode() }) { Text(stringResource(R.string.understand)) }
         },
     )
 }

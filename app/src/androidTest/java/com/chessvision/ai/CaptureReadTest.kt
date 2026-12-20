@@ -316,12 +316,12 @@ class CaptureReadTest {
         context.startActivity(intent)
         device.wait(Until.hasObject(By.text("ChessVision AI")), 30_000)
         // First-run notice, then the guide's skip, then the capture button.
-        tapAny("I understand")
+        tapAny("I understand", "فهمت")
         Thread.sleep(500)
-        tapAny("Skip")
+        tapAny("Skip", "تخطّي")
         Thread.sleep(500)
         android.util.Log.i("CVTEST", "tapping Start capture")
-        val tapped = tapAny("Start capture", "Start capture ")
+        val tapped = tapAny("Start capture", "ابدأ الالتقاط")
         if (!tapped) {
             dumpUi("no-start-capture")
             return false
@@ -417,7 +417,7 @@ class CaptureReadTest {
                 while (System.currentTimeMillis() < stallDeadline &&
                     container.visionState.capture.value.active
                 ) {
-                    tapAny("Stop capture")
+                    tapAny("Stop capture", "إيقاف الالتقاط")
                     Thread.sleep(500)
                 }
                 Thread.sleep(1500)
@@ -469,7 +469,7 @@ class CaptureReadTest {
                 // before calling the scenario a failure.
                 android.util.Log.i("CVTEST", "no read in the first window; reopening the board and retrying once")
                 bringAppToFront()
-                tapAny("Stop capture")
+                tapAny("Stop capture", "إيقاف الالتقاط")
                 Thread.sleep(1500)
                 if (startChessVisionAndCapture()) {
                     openBoardLab(fen, set, cell)
@@ -519,13 +519,13 @@ class CaptureReadTest {
             // stack trace. Stop capture through the app's own UI instead.
             android.util.Log.i("CVTEST", "scenario done set=$set correct=$correct/64")
             bringAppToFront()
-            tapAny("Stop capture")
+            tapAny("Stop capture", "إيقاف الالتقاط")
             // Wait until the service really stopped, otherwise the next scenario taps a button
             // labelled "Stop capture" and never starts a new session.
             val stopDeadline = System.currentTimeMillis() + 15_000
             val containerForStop = (context as ChessVisionApp).container
             while (System.currentTimeMillis() < stopDeadline && containerForStop.visionState.capture.value.active) {
-                tapAny("Stop capture")
+                tapAny("Stop capture", "إيقاف الالتقاط")
                 Thread.sleep(500)
             }
         }

@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,7 +122,7 @@ fun LicensesScreen(onBack: () -> Unit) {
             color = ChessColors.TextSecondary,
         )
         Spacer(Modifier.height(24.dp))
-        androidx.compose.material3.OutlinedButton(onClick = onBack) { Text("Back") }
+        androidx.compose.material3.OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         Spacer(Modifier.height(24.dp))
     }
 }

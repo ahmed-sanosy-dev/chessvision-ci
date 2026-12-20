@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,13 +59,13 @@ fun HomeScreen(
     if (trainingWarning && capture.active) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { trainingWarning = false },
-            title = { Text("Enable training analysis?") },
-            text = { Text("Use this only for solo practice or against a bot where engine help is allowed. Do not enable it during a game against another person. Training turns off when capture ends.") },
+            title = { Text(stringResource(R.string.enable_training_analysis)) },
+            text = { Text(stringResource(R.string.training_warning)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { trainingWarning = false; onSetTraining(true) }) { Text("Enable training") }
+                androidx.compose.material3.TextButton(onClick = { trainingWarning = false; onSetTraining(true) }) { Text(stringResource(R.string.enable_training)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { trainingWarning = false }) { Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { trainingWarning = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -137,12 +139,12 @@ fun HomeScreen(
                         Button(
                             onClick = onStopCapture,
                             colors = ButtonDefaults.buttonColors(containerColor = ChessColors.SurfaceHigh, contentColor = ChessColors.TextPrimary),
-                        ) { Text("Stop capture") }
+                        ) { Text(stringResource(R.string.stop_capture)) }
                     } else {
                         Button(
                             onClick = onStartCapture,
                             colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-                        ) { Text("Start capture") }
+                        ) { Text(stringResource(R.string.start_capture)) }
                     }
                     OutlinedButton(onClick = onToggleOverlay) {
                         Text(if (capture.overlayVisible) "Hide overlay" else "Show overlay")
@@ -207,13 +209,13 @@ fun HomeScreen(
         Spacer(Modifier.height(14.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) { Text("Import screenshot") }
-            OutlinedButton(onClick = onOpenReview, modifier = Modifier.weight(1f)) { Text("Review board") }
+            OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.import_screenshot)) }
+            OutlinedButton(onClick = onOpenReview, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.review_board)) }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onOpenHistory, modifier = Modifier.weight(1f)) { Text("History") }
-            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("Settings") }
+            OutlinedButton(onClick = onOpenHistory, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.history)) }
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.settings)) }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -232,7 +234,7 @@ fun HomeScreen(
             fontWeight = FontWeight.Normal,
             modifier = Modifier.padding(bottom = 4.dp),
         )
-        OutlinedButton(onClick = onOpenLicenses) { Text("Licences & attribution") }
+        OutlinedButton(onClick = onOpenLicenses) { Text(stringResource(R.string.licences_attribution)) }
         Spacer(Modifier.height(24.dp))
     }
 }

@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,7 +81,7 @@ fun HistoryScreen(vm: MainViewModel, onOpenEntry: (Long) -> Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${entry.moveCount} stored moves", color = ChessColors.TextSecondary, fontSize = 11.sp)
                                 Spacer(Modifier.weight(1f))
-                                OutlinedButton(onClick = { vm.deleteGame(entry.id) }) { Text("Delete") }
+                                OutlinedButton(onClick = { vm.deleteGame(entry.id) }) { Text(stringResource(R.string.delete)) }
                             }
                         }
                     }

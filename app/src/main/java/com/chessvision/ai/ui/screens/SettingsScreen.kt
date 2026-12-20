@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,7 +95,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
                 StatRow("Engine state", if (engine.running) "running" else "stopped")
                 StatRow("Binary", engine.binaryPath ?: "not resolved")
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { vm.startEngine() }) { Text("Start / restart engine") }
+                OutlinedButton(onClick = { vm.startEngine() }) { Text(stringResource(R.string.start_restart_engine)) }
             }
         }
 
@@ -154,8 +156,8 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { vm.learnFromLiveFrame() }) { Text("Learn from live board") }
-                    OutlinedButton(onClick = { vm.clearTemplates() }) { Text("Clear") }
+                    OutlinedButton(onClick = { vm.learnFromLiveFrame() }) { Text(stringResource(R.string.learn_from_live_board)) }
+                    OutlinedButton(onClick = { vm.clearTemplates() }) { Text(stringResource(R.string.clear)) }
                 }
             }
         }
@@ -163,7 +165,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
         Spacer(Modifier.height(12.dp))
 
         OutlinedButton(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth()) {
-            Text("Licences & attribution")
+            Text(stringResource(R.string.licences_attribution))
         }
         Spacer(Modifier.height(24.dp))
     }
