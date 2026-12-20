@@ -162,4 +162,9 @@
     <string name="licence_chessmenthol_body">Reviewed for reference: https://github.com/ChessMenthol/ChessMenthol. That repository could not be reached during development, so no code from it is included.</string>
     <string name="licence_androidx_body">Compose, Room, Lifecycle, Navigation and Activity are Apache License 2.0, Copyright The Android Open Source Project.</string>
     <string name="review_mode_notice">ChessVision reads the board on your screen and analyses it locally with Stockfish. Live capture is for board recognition unless you explicitly enable solo training. Using engine suggestions in a rated or competitive game breaks that game\'s rules. If you want suggestions to pause by themselves during fast play, turn on the live-play guard in Settings.</string>
+    <string name="capture_start_failed">Could not start capture: %1$s</string>
+    <string name="capture_denied">Screen capture permission was denied</string>
+    <string name="overlay_granted">Overlay permission granted</string>
+    <string name="overlay_needed">Overlay permission is needed for the floating panel</string>
+    <string name="session_number">Session #%1$d</string>
 </resources>
