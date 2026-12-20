@@ -158,20 +158,26 @@ class CaptureReadTest {
         android.util.Log.i("CVTEST", "manual corners = $quad")
     }
 
-    private fun openBoardLab(fen: String, set: String, cellDp: Int) {
+    private fun openBoardLab(fen: String, set: String, cellDp: Int): Boolean {
         // Started through the shell on purpose: the app under test cannot see another package on
         // Android 11+ (the platform logged "AppsFilter: interaction ... BLOCKED"), so a direct
         // startActivity from the instrumentation left the screen blank and every read came back empty.
         val cmd = "am start -n com.chessvision.boardlab/.BoardLabActivity " +
             "--es fen '$fen' --es set '$set' --ei cellDp $cellDp " +
             "--ei light ${Color.rgb(240, 217, 181)} --ei dark ${Color.rgb(181, 136, 99)}"
-        shell(cmd)
-        device.waitForIdle()
-        // The emulator is slow to draw a cold activity; wait for the status line instead of a fixed
-        // sleep, and record whether BoardLab ever showed its board.
-        val shown = device.wait(Until.hasObject(By.textContains("RECT=")), 15_000)
-        Thread.sleep(500)
-        android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set shown=$shown")
+        repeat(3) { attempt ->
+            shell(cmd)
+            device.waitForIdle()
+            // The emulator is slow to draw a cold activity: wait for the status line, and retry the
+            // launch instead of assuming one attempt is enough (measured: one run in three missed it).
+            val shown = device.wait(Until.hasObject(By.textContains("RECT=")), 20_000)
+            android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set attempt=$attempt shown=$shown")
+            if (shown) {
+                Thread.sleep(500)
+                return true
+            }
+        }
+        return false
     }
 
     private fun startChessVisionAndCapture(): Boolean {
@@ -231,7 +237,10 @@ class CaptureReadTest {
         val report = StringBuilder()
         var bestCorrect = 0
         for ((fen, set, cell) in scenarios) {
-            openBoardLab(fen, set, cell)
+            if (!openBoardLab(fen, set, cell)) {
+                report.append("BoardLab never drew its board for $fen\n")
+                continue
+            }
             val rect = boardRect()
             android.util.Log.i("CVTEST", "boardRect=${rect?.joinToString(",") ?: "null"}")
             if (rect != null) setManualCorners(rect) else dumpUi("no-rect")
