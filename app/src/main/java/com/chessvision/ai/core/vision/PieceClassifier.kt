@@ -69,6 +69,9 @@ class PieceClassifier(private val bank: TemplateBank) {
         private val SYNTHETIC_ACCEPT: Float = Tuning.float("cv.syntheticAccept", 0.72f)
     }
 
+    /** How many learned templates this classifier is carrying. */
+    fun bankSize(): Int = bank.size
+
     fun classifyAll(
         patches: List<CellPatch>,
         lightMean: Float,
@@ -213,6 +216,11 @@ class PieceClassifier(private val bank: TemplateBank) {
                     inkRatio = 0f,
                 )
             }
+            // Once this board's own pieces have been learned, a cell that matches none of them is
+            // empty. Falling through to the ink test here is what turned the coordinates an app
+            // draws inside its edge squares into rooks and knights: a letter has ink but no piece
+            // shape, and the ink path had no learned template to answer to.
+            return empty(patch.square, inkRatio = 0f, confidence = 0.85f)
         }
 
         val mask = BooleanArray(size * size)
@@ -280,6 +288,50 @@ class PieceClassifier(private val bank: TemplateBank) {
     private fun debug(square: Int, what: Pair<String, Array<Any>>) {
         if (!Tuning.flag("cv.debug")) return
         System.err.println("DBG sq=" + square + " " + String.format(what.first, *what.second))
+    }
+
+    /**
+     * Learns this screen's piece artwork from the initial position.
+     *
+     * The initial position is the one board whose contents are known without recognising anything:
+     * eight pieces on the first and last ranks, eight pawns on the second and seventh, nothing in
+     * between. When the cells show exactly that, each occupied cell's own patch becomes a template
+     * for that piece, so the very first frame teaches the app whatever artwork the other app draws.
+     * Every later frame then matches the screen's own pieces instead of a generic set.
+     */
+    fun learnFromInitialPosition(patches: List<CellPatch>, readings: List<SquareReading>): Int {
+        if (patches.size != 64 || readings.size != 64) return 0
+        val occupied = readings.map { it.occupied }
+        for (row in 0..7) {
+            val filled = (0..7).count { occupied[row * 8 + it] }
+            when (row) {
+                // A few cells may be missed on a soft screen; a row of eight pieces is still a row
+                // of eight pieces at seven out of eight.
+                0, 1, 6, 7 -> if (filled < 7) return 0
+                // The middle four ranks are empty in the initial position. Coordinates drawn
+                // inside the board's edge squares read as pieces, and there are two per rank.
+                else -> if (filled > 2) return 0
+            }
+        }
+        val backRank = arrayOf(
+            PieceType.ROOK, PieceType.KNIGHT, PieceType.BISHOP, PieceType.QUEEN,
+            PieceType.KING, PieceType.BISHOP, PieceType.KNIGHT, PieceType.ROOK,
+        )
+        var learned = 0
+        for (row in 0..7) {
+            for (col in 0..7) {
+                val square = row * 8 + col
+                val color = if (row < 4) Color.BLACK else Color.WHITE
+                val type = when (row) {
+                    0, 7 -> backRank[col]
+                    1, 6 -> PieceType.PAWN
+                    else -> continue
+                }
+                bank.learn(type, color, patchVector(patches[square]), patches[square].cellSizePx)
+                learned++
+            }
+        }
+        return learned
     }
 
     private fun empty(square: Int, inkRatio: Float, confidence: Float) = SquareReading(

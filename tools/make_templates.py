@@ -44,7 +44,7 @@ def ensure_pieces(cache="/tmp/sets"):
                                 "-depth", "8", f"PNG32:{out}"], check=True)
 
 
-SCALES = [1.0, 0.94, 0.86]   # piece size relative to the cell, as apps draw it
+SCALES = [1.0, 0.94, 0.88, 0.82, 0.76, 0.70, 0.64]
 
 
 def cell_patch(art, background, scale=1.0):

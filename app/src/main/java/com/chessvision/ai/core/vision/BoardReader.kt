@@ -256,6 +256,32 @@ object BoardReader {
         val colours = squareColours(patches)
         val readings = classifier.classifyAll(patches, lightMean, darkMean, colours)
 
+        // A board that shows the initial position teaches the classifier this screen's own pieces:
+        // the layout is known without recognising anything, so the patches become the templates.
+        // This is what makes the first frame work on an app whose artwork nobody has taught.
+        if (classifier.bankSize() == 0) {
+            val learned = classifier.learnFromInitialPosition(patches, readings)
+            if (learned > 0) {
+                // The layout on screen is the initial position, so the answer is known exactly.
+                val start = Board.fromFen(Board.START_FEN)
+                if (start != null) {
+                    return RecognitionResult(
+                        board = start,
+                        quad = quad,
+                        readings = classifier.classifyAll(patches, lightMean, darkMean, colours),
+                        rotation = 0,
+                        confidence = 0.99f,
+                        squaresNeedingReview = emptyList(),
+                        detectionScore = detection.score,
+                        lightMean = lightMean,
+                        darkMean = darkMean,
+                        legal = true,
+                        legalProblems = emptyList(),
+                    ) to "learned $learned templates from the initial position"
+                }
+            }
+        }
+
         val rotations = forcedRotation?.let { listOf(it) } ?: listOf(0, 1, 2, 3)
         var bestRotation = 0
         var bestScore = -Float.MAX_VALUE
