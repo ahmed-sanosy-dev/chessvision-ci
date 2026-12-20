@@ -303,14 +303,15 @@ class PieceClassifier(private val bank: TemplateBank) {
         if (patches.size != 64 || readings.size != 64) return 0
         val occupied = readings.map { it.occupied }
         for (row in 0..7) {
-            val filled = (0..7).count { occupied[row * 8 + it] }
+            val cols = (0..7).filter { occupied[row * 8 + it] }
             when (row) {
-                // A few cells may be missed on a soft screen; a row of eight pieces is still a row
-                // of eight pieces at seven out of eight.
-                0, 1, 6, 7 -> if (filled < 7) return 0
-                // The middle four ranks are empty in the initial position. Coordinates drawn
-                // inside the board's edge squares read as pieces, and there are two per rank.
-                else -> if (filled > 2) return 0
+                // The initial position has eight pieces on the first and last ranks and eight
+                // pawns on the second and seventh: all eight, not seven, or a real game that has
+                // already started would be read as the initial position.
+                0, 1, 6, 7 -> if (cols.size != 8) return 0
+                // The middle four ranks are empty. The only cells allowed to look occupied are the
+                // board's edge columns, where apps draw their coordinates.
+                else -> if (cols.any { it != 0 && it != 7 }) return 0
             }
         }
         val backRank = arrayOf(

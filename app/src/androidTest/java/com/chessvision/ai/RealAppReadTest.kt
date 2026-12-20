@@ -1,0 +1,83 @@
+package com.chessvision.ai
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.vision.BoardDetector
+import com.chessvision.ai.core.vision.BoardReader
+import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.core.vision.PieceClassifier
+import com.chessvision.ai.core.vision.SyntheticTemplates
+import com.chessvision.ai.core.vision.TemplateBank
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Reads a real chess app's screen, not a board this project drew.
+ *
+ * The image is a screenshot of an actual chess app on a phone, complete with its own piece artwork,
+ * its own colours and the coordinates it draws inside the edge squares. That is the case that failed
+ * in the field: the template bank matched the other app's pieces at only 0.56-0.80, and the
+ * coordinates came back as white rooks. Nothing here is drawn by this project.
+ */
+@RunWith(AndroidJUnit4::class)
+class RealAppReadTest {
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+    @Before
+    fun loadTemplates() {
+        runCatching {
+            context.assets.open(SyntheticTemplates.ASSET).use {
+                SyntheticTemplates.load(it.readBytes())
+            }
+        }
+    }
+
+    @Test
+    fun readsARealChessAppsBoardWithoutTeaching() {
+        val luma = assetImage("real_app_start.png")
+        android.util.Log.i("CVREAL", "image ${luma.width}x${luma.height}")
+
+        // The board is found by the shipping detector, not by a hand-written rectangle.
+        val detection = BoardDetector.detect(luma)
+        assertNotNull("the detector found no board on a real chess app", detection)
+        val quad = detection!!.quad
+        android.util.Log.i(
+            "CVREAL",
+            "detected quad ${quad.x0},${quad.y0} side ${quad.sideEstimate} score ${detection.score}",
+        )
+
+        val classifier = PieceClassifier(TemplateBank())
+        val first = BoardReader.read(luma, classifier, null, quad, null, false)
+        assertNotNull("the reader produced nothing on a real chess app", first)
+        android.util.Log.i("CVREAL", "first read ${first!!.board.fen} legal=${first.legal} bank=${classifier.bankSize()}")
+        assertEquals("a real app's initial position must read exactly", startFen, first.board.fen)
+        assertTrue("the first frame must teach the classifier this app's pieces", classifier.bankSize() >= 24)
+
+        // Second frame: the same screen with e2-e4 played, as a user would.
+        val moved = assetImage("real_app_e4.png")
+        val after = BoardReader.read(moved, classifier, null, quad, null, false)
+        assertNotNull("no read on the second frame", after)
+        val expected = Board.fromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1")
+        assertEquals("the learned pieces must read the next position", expected!!.fen, after!!.board.fen)
+        assertTrue("the second read must be legal", after.legal)
+    }
+
+    private fun assetImage(name: String): LumaImage {
+        val bitmap: Bitmap = context.assets.open(name).use { BitmapFactory.decodeStream(it) }
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        return LumaImage.fromArgb(pixels, w, h)
+    }
+}
