@@ -1,6 +1,7 @@
 package com.chessvision.ai.core.vision
 
 import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.chess.MoveGen
 import com.chessvision.ai.core.chess.Color
 import com.chessvision.ai.core.chess.Piece
 import com.chessvision.ai.core.chess.PositionValidator
@@ -358,7 +359,37 @@ object BoardReader {
             }
             return null to "not a readable position: ${bestProblems.firstOrNull() ?: "illegal"}"
         }
-        val withTurn = bestBoard.copy(sideToMove = PositionValidator.inferSideToMove(bestBoard))
+        // Continuity: a frame the reader is about to publish has to be reachable from the position it
+        // already showed by one legal move. Without this a single misread square (a rook read as a
+        // queen) is published as a new position; with it, the previous position stands and the frame is
+        // reported as unexplained instead.
+        // Continuity, in the order that keeps real moves intact:
+        //  1. a board reachable from the previous position by one legal move is published as it is;
+        //  2. otherwise the cells the reader was not sure about inherit the previous position's pieces,
+        //     and the repaired board is checked again;
+        //  3. if that still is not reachable, the previous position stands and the frame is reported as
+        //     unexplained rather than published.
+        var continued = bestBoard
+        if (previous != null) {
+            fun reachable(board: Board): Boolean =
+                board.placementFen() == previous.placementFen() ||
+                    MoveGen.legalMoves(previous).any {
+                        MoveGen.applyMove(previous, it).placementFen() == board.placementFen()
+                    }
+            if (!reachable(bestBoard)) {
+                var repaired = bestBoard
+                for (reading in readings) {
+                    if (reading.confidence >= 0.90f) continue
+                    val square = squareFor(reading.square, bestRotation)
+                    val before = previous.pieceAt(square)
+                    if (repaired.pieceAt(square) == before) continue
+                    repaired = repaired.withPiece(square, before)
+                }
+                continued = if (reachable(repaired)) repaired
+                else return null to "no legal move from the previous position explains this frame; keeping the previous position"
+            }
+        }
+        val withTurn = continued.copy(sideToMove = PositionValidator.inferSideToMove(continued))
         val review = readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) }
         return RecognitionResult(
             board = withTurn,
