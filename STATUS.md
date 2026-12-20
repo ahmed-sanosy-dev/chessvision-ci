@@ -999,3 +999,32 @@ legal read, so it is not in. Recorded in the code comment.
 
 Left: 4 squares across the three frames, all rook-vs-queen (h4 and h1 on `v2_100`, h1 on `v2_130`) plus
 the c1 bishop colour on `v2_130`.
+
+## 20 December - two more attempts at rook vs queen, both measured, both negative
+
+**1) Templates on the other square colour (report item P0-3).** Already in place: `make_templates.py`
+renders every piece on both square colours and the asset holds **1008 templates** = 6 piece sets x 12
+pieces x 2 square colours x 7 scales. What was missing is that the parity byte was dropped when the asset
+was decoded, so a cell was matched against templates of both backgrounds. Keeping the parity and matching
+the cell's own square colour first was implemented and measured:
+
+| frame | before | after |
+|---|---|---|
+| `v2_40` | 64/64 | 64/64 |
+| `v2_100` | 62/64 | 62/64 |
+| `v2_130` | 62/64 | 62/64 |
+
+Not one square changed across 192. The debug line confirmed the parity was applied (1008 entries carry a
+parity, same-parity best scores 0.876-0.984). So the wrong-background template was not what confused the
+rook and the queen. Reverted.
+
+**2) Deciding rook vs queen on the crown band.** The top-2 candidates are usually the same piece from
+different artwork sets, so the comparison was made between the best rook and the best queen of the same
+colour, using a correlation over the top 35 % of the piece only, with a 0.02 margin. Measured: identical
+results on all three frames and both fixtures. Reverted.
+
+Together with the earlier negatives (binary ink mask, edge-row profile, silhouette top-band ratio, median
+colour signature) this is now **two rounds** of feature work on the same patch space, and the parent's
+rule applies: if two rounds do not separate the rook from the queen, the decision goes to the owner. The
+evidence to put in front of him: the black rook on `v2_100`'s h4 scores 0.861 against the *queen* template
+of the synthetic bank, and every feature measured so far ranks the queen higher.
