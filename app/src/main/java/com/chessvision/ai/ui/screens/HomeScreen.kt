@@ -95,7 +95,7 @@ fun HomeScreen(
         )
         Text("ChessVision AI", style = androidx.compose.material3.MaterialTheme.typography.displaySmall, color = ChessColors.TextPrimary)
         Text(
-            "Reads the board on your screen, converts it to FEN, and analyses it locally with Stockfish.",
+            stringResource(R.string.home_subtitle),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
             modifier = Modifier.padding(top = 6.dp),
@@ -114,21 +114,21 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (capture.active) "Screen capture active" else "Screen capture off",
+                        if (capture.active) stringResource(R.string.screen_capture_active) else stringResource(R.string.screen_capture_off),
                         style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                         color = ChessColors.TextPrimary,
                     )
                     Spacer(Modifier.weight(1f))
-                    if (capture.active) Badge("LIVE", ChessColors.Mint)
+                    if (capture.active) Badge(stringResource(R.string.live_badge), ChessColors.Mint)
                 }
                 Spacer(Modifier.height(10.dp))
-                StatRow("Frames analysed", "${capture.framesProcessed}")
+                StatRow(stringResource(R.string.frames_analysed), "${capture.framesProcessed}")
                 StatRow(
-                    "Last frame",
+                    stringResource(R.string.last_frame),
                     if (capture.lastFrameAt == 0L) "-" else "${capture.lastFrameMillis} ms",
                 )
-                StatRow("Floating overlay", if (capture.overlayVisible) "visible" else "hidden")
-                StatRow("Engine", if (engine.running) "Stockfish ready" else "not started")
+                StatRow(stringResource(R.string.floating_overlay), if (capture.overlayVisible) stringResource(R.string.visible) else stringResource(R.string.hidden))
+                StatRow(stringResource(R.string.engine), if (engine.running) stringResource(R.string.stockfish_ready) else stringResource(R.string.engine_not_started))
                 capture.error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = ChessColors.Danger, fontSize = 12.sp)
@@ -147,7 +147,7 @@ fun HomeScreen(
                         ) { Text(stringResource(R.string.start_capture)) }
                     }
                     OutlinedButton(onClick = onToggleOverlay) {
-                        Text(if (capture.overlayVisible) "Hide overlay" else "Show overlay")
+                        Text(if (capture.overlayVisible) stringResource(R.string.hide_overlay) else stringResource(R.string.show_overlay))
                     }
                 }
             }
@@ -157,7 +157,7 @@ fun HomeScreen(
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Training mode")
+                SectionLabel(stringResource(R.string.training_mode))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Off by default, and it never survives a restart. Turn it on for this session only, and only for " +
@@ -172,7 +172,7 @@ fun HomeScreen(
                     Text(
                         // The state has to read the same whether or not capture is running: the old text said
                         // "ON for this session" while the switch was disabled and training was off (report U-2).
-                        if (training) "Training mode is on for this session" else "Training mode is off",
+                        if (training) stringResource(R.string.training_on_session) else stringResource(R.string.training_off),
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = if (training) ChessColors.Amber else ChessColors.Mint,
                     )
@@ -190,7 +190,7 @@ fun HomeScreen(
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Review & training")
+                SectionLabel(stringResource(R.string.review_and_training))
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "ChessVision is built for training and review. Use review for completed games, and training only for solo practice where engine help is allowed.",
@@ -222,7 +222,7 @@ fun HomeScreen(
         DividerLine()
         Spacer(Modifier.height(12.dp))
         Text(
-            "Local processing only. No accounts, no cloud, no paid APIs.",
+            stringResource(R.string.local_processing),
             fontSize = 11.sp,
             color = ChessColors.TextSecondary,
         )
