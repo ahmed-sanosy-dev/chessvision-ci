@@ -351,6 +351,11 @@ object BoardReader {
         // produced a position that could exist on a chessboard, the caller gets nothing and a reason
         // instead of a FEN: a wrong FEN is worse than no FEN, because it looks like an answer.
         if (!bestLegal) {
+            // A refused board is still the measurement that matters when tuning the classifier: the
+            // refusal reason alone does not say which squares were wrong. Printed only on request.
+            if (System.getProperty("cv.debugBoard") != null) {
+                println("DBG board ${bestBoard.placementFen()} problems=${bestProblems.joinToString("; ")}")
+            }
             return null to "not a readable position: ${bestProblems.firstOrNull() ?: "illegal"}"
         }
         val withTurn = bestBoard.copy(sideToMove = PositionValidator.inferSideToMove(bestBoard))

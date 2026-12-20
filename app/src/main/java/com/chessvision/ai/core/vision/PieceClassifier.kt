@@ -370,6 +370,27 @@ class PieceClassifier(private val bank: TemplateBank) {
                 debug(patch.square, "flat std=%.1f flat=%.1f" to arrayOf<Any>(std, flat))
                 return empty(patch.square, inkRatio = 0f, confidence = 0.9f)
             }
+            // A move-indicator dot on an empty square has ink and matches a small piece template, and
+            // on the user's wooden board six of them were read as queens and a king. What separates
+            // them is not size but amplitude: measured, the dots' patches have a standard deviation of
+            // 6.6 while real pieces on the same board measure 27 to 58. Normalised correlation throws
+            // the amplitude away, so it happily matched a dot at 0.76; the gate has to be applied here.
+            if (std < boardContrast * 0.18f) {
+                debug(patch.square, "lowAmp std=%.1f limit=%.1f" to arrayOf<Any>(std, boardContrast * 0.18f))
+                return empty(patch.square, inkRatio = 0f, confidence = 0.8f)
+            }
+            val maskThreshold = max(Tuning.float("cv.inkFloor", 9f), boardContrast * Tuning.float("cv.inkRel", 0.16f))
+            val mask = BooleanArray(size * size)
+            for (y in 2 until size - 2) {
+                for (x in 2 until size - 2) {
+                    if (abs(patch.at(x, y) - squareColour) > maskThreshold) mask[y * size + x] = true
+                }
+            }
+            val blob = largestComponent(mask, size)
+            if (blob.area > 0 && blob.height <= size * 0.35f && blob.width <= size * 0.45f && blob.area <= size * size * 0.12f) {
+                debug(patch.square, "markerDot h=%d w=%d area=%d" to arrayOf<Any>(blob.height, blob.width, blob.area))
+                return empty(patch.square, inkRatio = 0f, confidence = 0.8f)
+            }
             val match = SyntheticTemplates.bank.classifyAny(patchVector(patch), patch.cellSizePx)
             debug(patch.square, "ncc std=%.1f best=%.3f %s" to arrayOf<Any>(std, match?.third ?: -1f, match?.first?.name ?: "-"))
             if (match != null && match.third >= max(SYNTHETIC_ACCEPT, frameAccept)) {
