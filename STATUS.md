@@ -371,3 +371,33 @@ The whole chain works on a real Android 14 emulator: MediaProjection consent -> 
 `visionState.capture.active` -> a FEN was produced (`8/8/8/1pppppp1/8/8/8/8`, 26 of 64 correct).
 So capture is not the problem; grid geometry is. The test now also sets the app's manual corners to
 BoardLab's exact board rectangle, which isolates the reader from auto-detection.
+
+## 2026-12-20 06:25 - the emulator read is a one-cell shift, and the numbers say so
+
+Runs 50574692564 (2f49a5c) and 50577714772 (67a5525) both read the start position as
+`1rnbqkbn` (56/64) against `rnbqkbnr`, and the mid position as 46/64. `analysis image` is
+1080x2400 and BoardLab is on screen, so neither the display-metrics fix nor the helper app is in
+question any more.
+
+Run 50579169060 (efb15a2) logged the per-cell evidence. Quad 21,264,1059,1302, light=219,
+dark=145, rotation=0, gridOk=true. Cell means for the start position:
+
+    cells  0-7   145,0,26,23,6,107,23,26     read: . BR BK BB BQ BK BB BK
+    cells  8-15  0 x8                        read: BP x8
+    cells 16-47 145,219 alternating          read: . (empty)
+    cells 48-55  255 x8                      read: WP x8
+    cells 56-63  255,137,228,130,139,228,137,255  read: WR WK WB WQ WK WB WK WR
+
+Three separate facts fall out of that table:
+
+1. The top rank holds seven black pieces with an empty dark square at cell 0, while the bottom rank
+   holds eight white pieces. The two back ranks cannot both be the board's back ranks at this grid.
+2. The middle ranks alternate cleanly between exactly 145 and 219, so the cell size and the square
+   boundaries are right; the parity is what is off. a6 is a light square, but cell 16 (rank 6, file a)
+   reads 145, the dark colour.
+3. Knights are read as kings on both back ranks (b1, g1, b8, g8), which is a classifier confusion
+   and is independent of the geometry.
+
+So the grid is aligned in scale and off in phase, and the classifier has a knight/king confusion on
+top of it. The next run carries a downscaled copy of the analysis image out through logcat
+(`FRAME <tag> part=N b64=...`), because the geometry cannot be settled from cell means alone.
