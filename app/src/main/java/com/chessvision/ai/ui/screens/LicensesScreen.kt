@@ -39,11 +39,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.label_stockfish))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "This app bundles Stockfish, the open-source chess engine, as a native library.\n" +
-                        "Copyright (C) 2004-2026 the Stockfish developers (see AUTHORS).\n" +
-                        "Licensed under the GNU General Public License, version 3.\n" +
-                        "Source: https://github.com/official-stockfish/Stockfish\n" +
-                        "ChessVision AI itself is distributed under the GPLv3 so the bundled engine's terms are honoured.",
+                    stringResource(R.string.licence_stockfish_body),
                     fontSize = 12.sp,
                     color = ChessColors.TextSecondary,
                 )
@@ -57,10 +53,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.label_computer_vision))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "The board detector and piece recogniser implement techniques from OpenCV " +
-                        "(integral images, Otsu-style thresholding, normalised cross-correlation). " +
-                        "OpenCV is licensed under the Apache License 2.0.\n" +
-                        "Source: https://github.com/opencv/opencv",
+                    stringResource(R.string.licence_opencv_body),
                     fontSize = 12.sp,
                     color = ChessColors.TextSecondary,
                 )
@@ -74,10 +67,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.label_move_rules))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Legal-move generation and FEN handling follow the rules used by chess.js, " +
-                        "Copyright (c) 2025 Jeff Hlywa, BSD-2-Clause licence. The Kotlin implementation " +
-                        "here is original code written for this project.\n" +
-                        "Source: https://github.com/jhlywa/chess.js",
+                    stringResource(R.string.licence_chessjs_body),
                     fontSize = 12.sp,
                     color = ChessColors.TextSecondary,
                 )
@@ -91,8 +81,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SectionLabel("ChessMenthol")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Reviewed for reference: https://github.com/ChessMenthol/ChessMenthol. " +
-                        "That repository could not be reached during development, so no code from it is included.",
+                    stringResource(R.string.licence_chessmenthol_body),
                     fontSize = 12.sp,
                     color = ChessColors.TextSecondary,
                 )
@@ -106,8 +95,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SectionLabel("AndroidX")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Compose, Room, Lifecycle, Navigation and Activity are Apache License 2.0, " +
-                        "Copyright The Android Open Source Project.",
+                    stringResource(R.string.licence_androidx_body),
                     fontSize = 12.sp,
                     color = ChessColors.TextSecondary,
                 )
