@@ -37,6 +37,13 @@ data class ImportedBoard(
  * Owns the app-level actions: starting capture, importing a screenshot, saving sessions and
  * learning piece templates from a board the user has confirmed.
  */
+/**
+ * The share of pieces a freshly learned bank must read back on the frame it was learned from before it is
+ * saved. Measured: a bank that passes this reads 64/64 on that board; the one that failed (0.774) could not
+ * read its own frame at all.
+ */
+const val TEMPLATE_SAVE_GATE = 0.98f
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = (application as ChessVisionApp).container
@@ -283,7 +290,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch(Dispatchers.Default) {
-            val learned = BoardReader.learnTemplates(
+            val (learned, agreement) = BoardReader.learnTemplates(
                 image = importedBoard.image,
                 quad = importedBoard.result.quad,
                 board = _reviewBoard.value,
@@ -291,8 +298,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 classifier = PieceClassifier(container.templateBank),
                 bank = container.templateBank,
             )
+            if (agreement < TEMPLATE_SAVE_GATE) {
+                container.templateBank.clear()
+                _message.value = "Not saved: the templates only read this board back at " +
+                    "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
+                return@launch
+            }
             container.persistTemplates()
-            _message.value = "Learned $learned piece templates from this board"
+            _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
         }
     }
 
@@ -305,7 +318,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch(Dispatchers.Default) {
-            val learned = BoardReader.learnTemplates(
+            val (learned, agreement) = BoardReader.learnTemplates(
                 image = image,
                 quad = result.quad,
                 board = _reviewBoard.value,
@@ -313,8 +326,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 classifier = PieceClassifier(container.templateBank),
                 bank = container.templateBank,
             )
+            if (agreement < TEMPLATE_SAVE_GATE) {
+                container.templateBank.clear()
+                _message.value = "Not saved: the templates only read this board back at " +
+                    "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
+                return@launch
+            }
             container.persistTemplates()
-            _message.value = "Learned $learned piece templates from the live board"
+            _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. " +
+                "Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
             if (learned > 0 && image === _guideImage.value) {
                 advanceGuide(3)
                 _guideImage.value = null
