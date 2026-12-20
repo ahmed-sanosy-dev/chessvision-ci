@@ -73,6 +73,13 @@ class BoardLabActivity : Activity() {
         setContentView(root)
         root.post { updateStatus() }
         board.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateStatus() }
+        // A screen grab can catch a view that has only partly redrawn: the rows drawn before a
+        // layout change keep their old position while the rest is already at the new one, and the
+        // result reads as a board whose top rank is one cell to the right. Repainting the whole
+        // board a few times after launch leaves nothing half-drawn to capture.
+        repeat(8) { step ->
+            board.postDelayed({ board.invalidate(); updateStatus() }, 150L * (step + 1))
+        }
     }
 
     private fun countTap() {
