@@ -1028,3 +1028,33 @@ colour signature) this is now **two rounds** of feature work on the same patch s
 rule applies: if two rounds do not separate the rook from the queen, the decision goes to the owner. The
 evidence to put in front of him: the black rook on `v2_100`'s h4 scores 0.861 against the *queen* template
 of the synthetic bank, and every feature measured so far ranks the queen higher.
+
+## 20 December - learning from the start-position frame: the theme does not match (measured)
+
+Frame `s_6` (start position, from the user's video, corners on the board frame as he placed them) was
+measured: the white frame runs x 49-53 to 522-526 and y 218-222 to 692-696, so the squares are the
+rectangle **x 54, y 223, side 467** - i.e. the frame is 8-9 px outside the grid, which is the corner
+error the report describes.
+
+Learning from it works when the theme matches: learn from `s_6` with that quad and read a copy of `s_6`
+-> `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR`, legal, 12 templates (32 cells merged into the 12 piece
+types), and `DBG learn ... self=1.000` for every cell.
+
+Reading the three measurement frames with that bank fails completely:
+
+| read | result |
+|---|---|
+| `v2_40` | refused, White has 0 kings; board reads as knights and bishops |
+| `v2_100` | refused, White has 0 kings |
+| `v2_130` | refused, White has 0 kings |
+
+The cause is visible when the cells are put side by side (`cmp_s6_vs_v240.png`): `s_6` draws **flat white
+silhouettes** with no outline, while `v2_40`, `v2_100` and `v2_130` draw **grey stone pieces with a dark
+outline and shading**, a different queen (crown with a ball), a different knight and a different king.
+They are not the same piece set, so a template learned from one cannot match the other - and the same
+holds for the two wooden frames.
+
+So the parent's premise for this experiment does not hold on the evidence: the start-position frame is a
+different theme from the three frames being measured. Learning is the right mechanism (it is exact when
+the theme matches), but it needs a start-position frame **in the same app and theme** as the boards that
+have to be read.

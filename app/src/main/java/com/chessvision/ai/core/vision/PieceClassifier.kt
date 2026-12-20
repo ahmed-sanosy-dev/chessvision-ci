@@ -616,7 +616,13 @@ class PieceClassifier(private val bank: TemplateBank) {
                     1, 6 -> PieceType.PAWN
                     else -> continue
                 }
-                bank.learn(type, color, patchVector(patches[square]), patches[square].cellSizePx)
+                val v = patchVector(patches[square])
+                bank.learn(type, color, v, patches[square].cellSizePx)
+                if (System.getProperty("cv.debugLearn") != null) {
+                    val back = bank.classifyAny(v, patches[square].cellSizePx)
+                    println("DBG learn sq=%d %s %s self=%.3f got=%s".format(
+                        square, color.name, type.name, back?.third ?: -1f, back?.first?.name ?: "-"))
+                }
                 learned++
             }
         }
