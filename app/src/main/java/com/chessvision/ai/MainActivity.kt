@@ -215,7 +215,7 @@ private fun ChessVisionRoot(
                             }
                         },
                         icon = { Text(item.glyph) },
-                        label = { Text(item.label, color = if (currentRoute == item.route) ChessColors.Mint else ChessColors.TextSecondary) },
+                        label = { Text(stringResource(item.label), color = if (currentRoute == item.route) ChessColors.Mint else ChessColors.TextSecondary) },
                     )
                 }
             }
@@ -279,14 +279,14 @@ object Routes {
     const val SETTINGS = "settings"
     const val LICENSES = "licenses"
 
-    data class Item(val route: String, val label: String, val glyph: String)
+    data class Item(val route: String, @androidx.annotation.StringRes val label: Int, val glyph: String)
 
     val items = listOf(
-        Item(HOME, "Home", "\u2302"),
-        Item(LIVE, "Live", "\u25C9"),
-        Item(REVIEW, "Review", "\u265E"),
-        Item(CALIBRATE, "Corners", "\u2316"),
-        Item(HISTORY, "History", "\u2637"),
-        Item(SETTINGS, "Settings", "\u2699"),
+        Item(HOME, R.string.nav_home, "\u2302"),
+        Item(LIVE, R.string.nav_live, "\u25C9"),
+        Item(REVIEW, R.string.nav_review, "\u265E"),
+        Item(CALIBRATE, R.string.nav_corners, "\u2316"),
+        Item(HISTORY, R.string.nav_history, "\u2637"),
+        Item(SETTINGS, R.string.nav_settings, "\u2699"),
     )
 }
