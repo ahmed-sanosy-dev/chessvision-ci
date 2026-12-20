@@ -1,5 +1,6 @@
 package com.chessvision.ai.core.vision
 
+import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.chess.Color
 import com.chessvision.ai.core.chess.PieceType
 import kotlin.math.abs
@@ -587,6 +588,62 @@ class PieceClassifier(private val bank: TemplateBank) {
      * for that piece, so the very first frame teaches the app whatever artwork the other app draws.
      * Every later frame then matches the screen's own pieces instead of a generic set.
      */
+
+    /**
+     * Learns this screen's pieces from a board the user has confirmed.
+     *
+     * This is the one source of labelled pieces that is true by the user's own action rather than by a
+     * guess: after they correct a board in Review, every occupied square carries a known piece and colour.
+     * It works from any position, not just the start, so a user in the middle of a game does not have to go
+     * back to the beginning to teach the app their pieces.
+     */
+    fun learnFromConfirmedBoard(patches: List<CellPatch>, board: Board, lightMean: Float, darkMean: Float): Int {
+        if (patches.size != 64) return 0
+        var learned = 0
+        for (square in 0..63) {
+            val piece = board.pieceAt(square) ?: continue
+            val patch = patches[square]
+            val squareColour = squareColourOf(patch, lightMean, darkMean)
+            bank.learn(piece.type, piece.color, patchVector(patch), patch.cellSizePx)
+            learned++
+        }
+        return learned
+    }
+
+    /**
+     * Re-reads [board]'s own frame under small shifts and scales and reports how well the bank agrees.
+     *
+     * Templates that cannot read the frame they were learned from will not read the next one either, and the
+     * report asks for that to be checked before anything is saved. Agreement is the share of occupied squares
+     * whose piece comes back unchanged.
+     */
+    fun verifyBank(patches: List<CellPatch>, board: Board, lightMean: Float, darkMean: Float): Float {
+        if (bank.size == 0) return 0f
+        var agree = 0
+        var total = 0
+        for (square in 0..63) {
+            val piece = board.pieceAt(square) ?: continue
+            total++
+            val patch = patches[square]
+            var matched = false
+            for (dx in floatArrayOf(-1f, 0f, 1f)) {
+                for (dy in floatArrayOf(-1f, 0f, 1f)) {
+                    for (scale in floatArrayOf(1.0f, 0.97f, 1.03f)) {
+                        val match = bank.classifyAny(patchVectorAt(patch, dx, dy, scale), patch.cellSizePx) ?: continue
+                        if (match.first == piece.type && match.second == piece.color && match.third >= 0.55f) {
+                            matched = true
+                            break
+                        }
+                    }
+                    if (matched) break
+                }
+                if (matched) break
+            }
+            if (matched) agree++
+        }
+        return if (total > 0) agree.toFloat() / total else 0f
+    }
+
     fun learnFromInitialPosition(patches: List<CellPatch>, readings: List<SquareReading>): Int {
         if (patches.size != 64 || readings.size != 64) return 0
         val occupied = readings.map { it.occupied }

@@ -197,6 +197,30 @@ object BoardReader {
     }
 
     /** One read, with the reason kept even when the grid was rejected. */
+    /**
+     * Learns this screen's pieces from a board the user has confirmed, and reports whether the templates
+     * can read that same frame back.
+     *
+     * Returns the number of pieces learned and the agreement the verification measured; the caller saves the
+     * bank only when the agreement is high enough.
+     */
+    fun learnFromConfirmed(
+        image: LumaImage,
+        classifier: PieceClassifier,
+        quad: BoardQuad,
+        board: Board,
+    ): Pair<Int, Float> {
+        // Snap exactly as the read path does: templates learned from an unsnapped quad do not match the
+        // snapped patches the reader actually samples, which made a bank fail to read the very frame it was
+        // learned from (measured: 0.742 agreement, and a black king on e1 of its own frame).
+        val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
+        val patches = samplePatches(image, snapped)
+        val (lightMean, darkMean) = assignBackgrounds(patches)
+        val learned = classifier.learnFromConfirmedBoard(patches, board, lightMean, darkMean)
+        val agreement = classifier.verifyBank(patches, board, lightMean, darkMean)
+        return learned to agreement
+    }
+
     fun readOutcome(
         image: LumaImage,
         classifier: PieceClassifier,
@@ -286,7 +310,12 @@ object BoardReader {
         val rawReadings = classifier.classifyAll(patches, lightMean, darkMean, colours)
         // The two piece colours come from the pieces on this board, not from how bright each one is
         // against its square: a grey piece set reads black otherwise.
-        val readings = classifier.assignPieceColours(patches, rawReadings, colours)
+        // With a learned bank the template itself knows the piece's colour, and overriding it with the
+        // frame's ink clustering is what turned a correctly learned board into "White has 0 kings": on this
+        // flat piece set the clustering inverts. The clustering is only needed when there are no learned
+        // templates to say which side a piece is on.
+        val readings = if (classifier.bankSize() > 0) rawReadings
+        else classifier.assignPieceColours(patches, rawReadings, colours)
 
         // A board that shows the initial position teaches the classifier this screen's own pieces:
         // the layout is known without recognising anything, so the patches become the templates.
