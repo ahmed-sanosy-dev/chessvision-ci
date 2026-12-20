@@ -82,16 +82,20 @@ jobs:
             adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
             sleep 8
             timeout 30 adb exec-out screencap -p > artifacts/screen-1-home.png || true
-            adb shell screenrecord --time-limit 240 --bit-rate 4000000 /sdcard/run.mp4 &
+            # The demo recording is taken before the instrumented tests and stopped first: while
+            # screenrecord runs, MediaProjection delivers black frames (measured: 122 "frame too dark
+            # (mean=0)" lines and 0/64 on every scenario in runs that recorded during the tests).
+            adb shell screenrecord --time-limit 25 --bit-rate 4000000 /sdcard/demo.mp4 &
             RECORD_PID=$!
+            sleep 30
+            kill $RECORD_PID 2>/dev/null || true
             sleep 2
+            timeout 90 adb pull /sdcard/demo.mp4 artifacts/run.mp4 || true
+            timeout 30 adb exec-out screencap -p > artifacts/screen-2-home-later.png || true
             set +e
             timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
             TEST_EXIT=$?
-            timeout 30 adb exec-out screencap -p > artifacts/screen-2-after-tests.png || true
-            kill $RECORD_PID 2>/dev/null || true
-            sleep 3
-            timeout 90 adb pull /sdcard/run.mp4 artifacts/run.mp4 || true
+            timeout 30 adb exec-out screencap -p > artifacts/screen-3-after-tests.png || true
             # The target app the user plays on: can it be installed here at all?
             {
               echo "package before: $(adb shell pm list packages | grep -c shenmare)"
