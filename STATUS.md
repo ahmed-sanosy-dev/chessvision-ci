@@ -745,3 +745,20 @@ Also in the working tree, not yet used for any decision: `TemplateBank.correlati
 of the patch 2x. Measured on the user's `v2_100` frame it did not fix the rook/queen confusion, and a
 top-band silhouette ratio was measured at 0.40-0.80 for two identical white rooks, so no shape rule is
 applied from it. Rook/queen on this artwork stays an open, measured defect.
+
+## 20 December - fail-closed run verified (run 50626780984, commit 0dc2a6f)
+
+GitHub Actions run 50626780984 on `0dc2a6f67df87abfa3d30d74902f64ee3794aae6`: **success**.
+Instrumented test result file: `tests="6" failures="0" errors="0" skipped="0"` (emulator-5554).
+Tests: readsTheBoardItIsPointedAt, stockfishAnalysesThePositionTheReaderRead,
+guardStopsSuggestionsWhenMovesArriveFast, suggestionsAreOffUntilTheUserAsksForReview,
+readsARealChessAppsBoardWithoutTeaching, homeScreenShowsItsControls.
+
+Fail-closed behaviour, from the test's own log lines:
+- `CVENGINE: default training=false suggestions=false`
+- `CVENGINE: after review request suggestions=true`
+- `CVENGINE: review mode under live pace suggestions=false suspended=true`
+
+So the base for the next version is sound on this evidence: suggestions start off, open only on an
+explicit review request, and are suspended again when moves arrive at live pace. Emulator evidence, not
+a physical device. No new build and no new run were started for this.
