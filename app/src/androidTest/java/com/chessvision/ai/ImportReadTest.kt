@@ -1,0 +1,51 @@
+package com.chessvision.ai
+
+import android.graphics.BitmapFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chessvision.ai.core.chess.Board
+import com.chessvision.ai.core.vision.BoardReader
+import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.core.vision.PieceClassifier
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Reads a real screen frame through the shipping reader on a real Android system.
+ *
+ * The projection path is not used: the frame is decoded with BitmapFactory exactly as the import path
+ * decodes a screenshot. This measures the reader, the classifier and the board maths on Android even when
+ * the emulator's MediaProjection hands back black frames.
+ */
+@RunWith(AndroidJUnit4::class)
+class ImportReadTest {
+
+    private val expected = "rnb1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR"
+
+    @Test
+    fun readsARealFrameDecodedOnTheDevice() {
+        val app = ApplicationProvider.getApplicationContext<ChessVisionApp>()
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val file = java.io.File(app.cacheDir, "frame_v2_100.png")
+        instrumentation.context.assets.open("frame_v2_100.png").use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+        assertTrue("the frame did not decode on the device", bitmap != null)
+        val argb = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val luma = LumaImage.fromArgb(argb, bitmap.width, bitmap.height)
+        android.util.Log.i("CVTEST", "import frame ${bitmap.width}x${bitmap.height}")
+
+        val result = BoardReader.read(luma, PieceClassifier(app.container.templateBank), null, null, null, false)
+        assertTrue("the reader returned nothing for a real frame", result != null)
+        val read = result!!.board.fen.substringBefore(' ')
+        val want = Board.Companion.fromFen("$expected w KQkq - 0 1")!!
+        val got = Board.Companion.fromFen("$read w KQkq - 0 1")
+        var correct = 0
+        if (got != null) for (i in 0 until 64) if (got.squares[i] == want.squares[i]) correct++
+        android.util.Log.i("CVTEST", "import read=$read correct=$correct/64 legal=${result.legal}")
+        assertTrue("read only $correct of 64 squares correct: $read", correct >= 60)
+    }
+}
