@@ -128,8 +128,11 @@ class CaptureReadTest {
             "--ei light ${Color.rgb(240, 217, 181)} --ei dark ${Color.rgb(181, 136, 99)}"
         shell(cmd)
         device.waitForIdle()
-        Thread.sleep(1500)
-        android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set")
+        // The emulator is slow to draw a cold activity; wait for the status line instead of a fixed
+        // sleep, and record whether BoardLab ever showed its board.
+        val shown = device.wait(Until.hasObject(By.textContains("RECT=")), 15_000)
+        Thread.sleep(500)
+        android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set shown=$shown")
     }
 
     private fun startChessVisionAndCapture(): Boolean {
