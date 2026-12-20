@@ -67,9 +67,32 @@ jobs:
             timeout 180 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             timeout 120 adb install -r -t boardlab/build/outputs/apk/debug/boardlab-debug.apk
             adb shell pm list packages | grep chessvision
+            # Visual evidence: the app on a real Android system, as a recording and as stills.
+            adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
+            sleep 8
+            timeout 30 adb exec-out screencap -p > artifacts/screen-1-home.png || true
+            adb shell screenrecord --time-limit 240 --bit-rate 4000000 /sdcard/run.mp4 &
+            RECORD_PID=$!
+            sleep 2
             set +e
             timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
             TEST_EXIT=$?
+            timeout 30 adb exec-out screencap -p > artifacts/screen-2-after-tests.png || true
+            kill $RECORD_PID 2>/dev/null || true
+            sleep 3
+            timeout 90 adb pull /sdcard/run.mp4 artifacts/run.mp4 || true
+            # The target app the user plays on: can it be installed here at all?
+            {
+              echo "package before: $(adb shell pm list packages | grep -c shenmare)"
+              echo "--- market:// attempt"
+              timeout 30 adb shell am start -a android.intent.action.VIEW -d 'market://details?id=com.shenmareparas.chess' 2>&1 || true
+              echo "--- play store package present?"
+              adb shell pm list packages | grep -E 'com.android.vending|com.google.android.gms' || echo none
+              echo "--- accounts on device"
+              adb shell dumpsys account 2>/dev/null | grep -c 'Account {' || true
+              sleep 4
+              timeout 30 adb exec-out screencap -p > artifacts/screen-3-market.png || true
+            } > artifacts/target-app.txt 2>&1
             # Pull while the emulator is still running: the post-step runs after the action has
             # already stopped it, which is why earlier logcat/evidence artifacts came out empty.
             mkdir -p artifacts/evidence
