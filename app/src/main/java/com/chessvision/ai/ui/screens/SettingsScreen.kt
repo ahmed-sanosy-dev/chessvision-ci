@@ -42,20 +42,20 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text("Settings", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Text(stringResource(R.string.label_settings), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Spacer(Modifier.height(12.dp))
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Engine")
+                SectionLabel(stringResource(R.string.label_engine))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Each search gets a time budget, so a verdict lands a moment after a move. The depth cap only stops a fast phone from over-thinking.",
+                    stringResource(R.string.label_depth_hint),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("Analysis time", fontSize = 13.sp, color = ChessColors.TextSecondary)
+                Text(stringResource(R.string.label_analysis_time), fontSize = 13.sp, color = ChessColors.TextSecondary)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (ms in listOf(250, 500, 1000, 2000)) {
@@ -72,28 +72,28 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 SliderRow(
-                    label = "Depth cap",
+                    label = stringResource(R.string.label_depth_cap),
                     value = settings.engineDepth.toFloat(),
                     range = 6f..30f,
                     steps = 23,
                     valueText = "${settings.engineDepth}",
                 ) { vm.setDepth(it.roundToInt()) }
                 SliderRow(
-                    label = "Threads",
+                    label = stringResource(R.string.label_threads),
                     value = settings.engineThreads.toFloat(),
                     range = 1f..8f,
                     steps = 6,
                     valueText = "${settings.engineThreads}",
                 ) { vm.setThreads(it.roundToInt()) }
                 SliderRow(
-                    label = "Hash (MB)",
+                    label = stringResource(R.string.label_hash_mb),
                     value = settings.engineHashMb.toFloat(),
                     range = 16f..256f,
                     steps = 14,
                     valueText = "${settings.engineHashMb}",
                 ) { vm.setHash(it.roundToInt()) }
-                StatRow("Engine state", if (engine.running) "running" else "stopped")
-                StatRow("Binary", engine.binaryPath ?: "not resolved")
+                StatRow(stringResource(R.string.label_engine_state), if (engine.running) stringResource(R.string.state_running) else stringResource(R.string.state_stopped))
+                StatRow("Binary", engine.binaryPath ?: stringResource(R.string.state_not_resolved))
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { vm.startEngine() }) { Text(stringResource(R.string.start_restart_engine)) }
             }
@@ -103,19 +103,19 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Review mode")
+                SectionLabel(stringResource(R.string.label_review_mode))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "ChessVision is a training and review tool. Training mode is off by default and you turn it on " +
+                    stringResource(R.string.label_review_tool_intro) +
                         "for one session at a time from the home screen; the live-play guard is off by default too, and " +
                         "when you turn it on, suggestions pause by themselves while moves arrive at game pace.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
-                SwitchRow("Live-play guard", settings.liveGuardEnabled) { vm.setLiveGuard(it) }
-                SwitchRow("Show best move in overlay", settings.showBestMove) { vm.setShowBestMove(it) }
-                SwitchRow("Auto-analyse after the board settles", settings.autoAnalyze) { vm.setAutoAnalyze(it) }
+                SwitchRow(stringResource(R.string.label_live_guard), settings.liveGuardEnabled) { vm.setLiveGuard(it) }
+                SwitchRow(stringResource(R.string.label_show_best_in_overlay), settings.showBestMove) { vm.setShowBestMove(it) }
+                SwitchRow(stringResource(R.string.label_auto_analyse), settings.autoAnalyze) { vm.setAutoAnalyze(it) }
             }
         }
 
@@ -123,18 +123,18 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Capture")
+                SectionLabel(stringResource(R.string.label_capture))
                 Spacer(Modifier.height(6.dp))
                 SliderRow(
-                    label = "Frames per second",
+                    label = stringResource(R.string.label_frames_per_second),
                     value = settings.captureFps.toFloat(),
                     range = 1f..4f,
                     steps = 2,
                     valueText = "${settings.captureFps}",
                 ) { vm.setCaptureFps(it.roundToInt()) }
-                SwitchRow("Floating overlay", settings.overlayEnabled) { vm.setOverlayEnabled(it) }
+                SwitchRow(stringResource(R.string.label_floating_overlay), settings.overlayEnabled) { vm.setOverlayEnabled(it) }
                 SliderRow(
-                    label = "Review threshold",
+                    label = stringResource(R.string.label_review_threshold),
                     value = settings.confidenceThreshold,
                     range = 0.3f..0.9f,
                     steps = 11,
@@ -147,7 +147,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Recognition learning")
+                SectionLabel(stringResource(R.string.label_recognition_learning))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     vm.templateSummary(),

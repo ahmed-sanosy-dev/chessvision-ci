@@ -160,7 +160,7 @@ fun HomeScreen(
                 SectionLabel(stringResource(R.string.training_mode))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Off by default, and it never survives a restart. Turn it on for this session only, and only for " +
+                    stringResource(R.string.label_training_default_off) +
                         "your own training game or a bot: while it is on, analysis runs during live capture and the " +
                         "floating panel draws the move on the board. Using engine help in a game against a person " +
                         "breaks that site's rules.",
@@ -171,7 +171,7 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         // The state has to read the same whether or not capture is running: the old text said
-                        // "ON for this session" while the switch was disabled and training was off (report U-2).
+                        // stringResource(R.string.label_on_this_session) while the switch was disabled and training was off (report U-2).
                         if (training) stringResource(R.string.training_on_session) else stringResource(R.string.training_off),
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = if (training) ChessColors.Amber else ChessColors.Mint,
@@ -193,7 +193,7 @@ fun HomeScreen(
                 SectionLabel(stringResource(R.string.review_and_training))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "ChessVision is built for training and review. Use review for completed games, and training only for solo practice where engine help is allowed.",
+                    stringResource(R.string.label_review_built_for),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
@@ -228,7 +228,7 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Powered by Stockfish (GPLv3) · vision pipeline inspired by OpenCV · move rules informed by chess.js (BSD-2). Tap for licences.",
+            stringResource(R.string.label_licences_footer),
             fontSize = 11.sp,
             color = ChessColors.TextSecondary,
             fontWeight = FontWeight.Normal,

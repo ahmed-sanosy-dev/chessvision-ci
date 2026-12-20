@@ -73,9 +73,9 @@ fun LiveScreen(
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Live recognition", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+            Text(stringResource(R.string.label_live_recognition), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
             Spacer(Modifier.weight(1f))
-            if (capture.active) Badge("CAPTURING", ChessColors.Mint) else Badge("IDLE", ChessColors.TextSecondary)
+            if (capture.active) Badge(stringResource(R.string.label_capturing), ChessColors.Mint) else Badge(stringResource(R.string.label_idle), ChessColors.TextSecondary)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -84,12 +84,12 @@ fun LiveScreen(
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Text(
-                        "Screen capture is off",
+                        stringResource(R.string.label_screen_capture_off),
                         style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                         color = ChessColors.TextPrimary,
                     )
                     Text(
-                        "Android will ask for permission to capture the screen. Nothing leaves the device.",
+                        stringResource(R.string.label_capture_permission),
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = ChessColors.TextSecondary,
                         modifier = Modifier.padding(top = 4.dp),
@@ -121,7 +121,7 @@ fun LiveScreen(
         } else {
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "No board detected yet. Open a chess app, keep the board fully visible, and make sure the screen is not in a dark overlay.",
+                    stringResource(R.string.label_no_board_detected),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
@@ -133,9 +133,9 @@ fun LiveScreen(
         if (!guard.suggestionsAllowed) {
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    Text("Analysis paused", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = ChessColors.Amber)
+                    Text(stringResource(R.string.label_analysis_paused), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = ChessColors.Amber)
                     Text(
-                        guard.reason.ifBlank { "Moves are arriving at game pace." },
+                        guard.reason.ifBlank { stringResource(R.string.label_moves_game_pace) },
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = ChessColors.TextSecondary,
                         modifier = Modifier.padding(top = 4.dp),
@@ -156,18 +156,18 @@ fun LiveScreen(
                 Panel(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         Text(
-                            "Not a legal position",
+                            stringResource(R.string.label_not_legal_position),
                             style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                             color = ChessColors.Danger,
                         )
                         Text(
-                            check.problems.joinToString("; ").ifBlank { "The board cannot be read as a real position." },
+                            check.problems.joinToString("; ").ifBlank { stringResource(R.string.label_board_unreadable) },
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             color = ChessColors.TextSecondary,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         Text(
-                            "Analysis is blocked until the board is corrected.",
+                            stringResource(R.string.label_analysis_blocked),
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             color = ChessColors.Amber,
                             modifier = Modifier.padding(top = 4.dp),
@@ -182,7 +182,7 @@ fun LiveScreen(
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Engine")
+                SectionLabel(stringResource(R.string.label_engine))
                 Spacer(Modifier.height(10.dp))
                 Row {
                     EvalBar(score = engine.score, modifier = Modifier.height(96.dp))
@@ -193,9 +193,9 @@ fun LiveScreen(
                             style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                             color = if (engine.score?.isMate == true) ChessColors.Amber else ChessColors.TextPrimary,
                         )
-                        StatRow("Depth", if (engine.depth > 0) "${engine.depth}" else "-")
-                        StatRow("Best move", engine.bestMove ?: "-", ChessColors.Mint)
-                        StatRow("Nodes", if (engine.nodes > 0) "${engine.nodes / 1000}k" else "-")
+                        StatRow(stringResource(R.string.label_depth), if (engine.depth > 0) "${engine.depth}" else "-")
+                        StatRow(stringResource(R.string.label_best_move), engine.bestMove ?: "-", ChessColors.Mint)
+                        StatRow(stringResource(R.string.label_nodes), if (engine.nodes > 0) "${engine.nodes / 1000}k" else "-")
                         engine.principalVariation.takeIf { it.isNotEmpty() }?.let { pv ->
                             Text(
                                 pv.take(6).joinToString(" "),
@@ -226,14 +226,14 @@ fun LiveScreen(
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Recognition")
+                SectionLabel(stringResource(R.string.label_recognition))
                 Spacer(Modifier.height(8.dp))
-                StatRow("Confidence", recognition?.let { "${(it.confidence * 100).toInt()}%" } ?: "-")
-                StatRow("Squares to review", "${recognition?.squaresNeedingReview?.size ?: 0}")
-                StatRow("Position legal", if (recognition?.legal == true) "yes" else "no")
-                StatRow("Status", shownBoard?.let { GameState.describe(GameState.status(it)) } ?: "-")
+                StatRow(stringResource(R.string.label_confidence), recognition?.let { "${(it.confidence * 100).toInt()}%" } ?: "-")
+                StatRow(stringResource(R.string.label_squares_to_review), "${recognition?.squaresNeedingReview?.size ?: 0}")
+                StatRow(stringResource(R.string.label_position_legal), if (recognition?.legal == true) "yes" else "no")
+                StatRow(stringResource(R.string.label_status), shownBoard?.let { GameState.describe(GameState.status(it)) } ?: "-")
                 StatRow("FEN", shownBoard?.fen ?: "-")
-                StatRow("Last move", lastMove?.san ?: "-")
+                StatRow(stringResource(R.string.label_last_move), lastMove?.san ?: "-")
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = onStopCapture) { Text(stringResource(R.string.stop_capture)) }
@@ -255,7 +255,7 @@ private fun PreviewCard(preview: FramePreview, boardLeft: Float, boardTop: Float
         }.getOrNull()
     }
     Column {
-        SectionLabel("What the app sees")
+        SectionLabel(stringResource(R.string.label_what_app_sees))
         Spacer(Modifier.height(6.dp))
         Box(
             modifier = Modifier

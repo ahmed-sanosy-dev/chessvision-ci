@@ -31,12 +31,12 @@ fun LicensesScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text("Licences", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Text(stringResource(R.string.label_licences), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Spacer(Modifier.height(12.dp))
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Stockfish")
+                SectionLabel(stringResource(R.string.label_stockfish))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "This app bundles Stockfish, the open-source chess engine, as a native library.\n" +
@@ -54,7 +54,7 @@ fun LicensesScreen(onBack: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Computer vision")
+                SectionLabel(stringResource(R.string.label_computer_vision))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "The board detector and piece recogniser implement techniques from OpenCV " +
@@ -71,7 +71,7 @@ fun LicensesScreen(onBack: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Move rules")
+                SectionLabel(stringResource(R.string.label_move_rules))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Legal-move generation and FEN handling follow the rules used by chess.js, " +

@@ -44,16 +44,16 @@ data class HistoryEntry(
 fun HistoryScreen(vm: MainViewModel, onOpenEntry: (Long) -> Unit) {
     val history by vm.history.collectAsState()
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Text("History", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Text(stringResource(R.string.label_history), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Text(
-            "Saved review sessions stay on this device.",
+            stringResource(R.string.label_saved_reviews_local),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
             modifier = Modifier.padding(top = 4.dp),
         )
         Spacer(Modifier.height(12.dp))
         if (history.isEmpty()) {
-            EmptyState("Nothing saved yet", "Analyse a board and tap Save to keep it here.")
+            EmptyState(stringResource(R.string.label_nothing_saved), stringResource(R.string.label_analyse_board_save))
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(history) { entry ->
