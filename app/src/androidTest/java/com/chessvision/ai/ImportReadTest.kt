@@ -47,7 +47,15 @@ class ImportReadTest {
         }
         android.util.Log.i("CVTEST", "template bank size=${app.container.templateBank.size}")
 
-        val result = BoardReader.read(luma, PieceClassifier(app.container.templateBank), null, null, null, false)
+        var sum = 0.0
+        for (v in luma.data) sum += v
+        android.util.Log.i("CVTEST", "frame mean=%.1f size=${luma.width}x${luma.height}".format(sum / luma.data.size))
+        android.util.Log.i("CVTEST", "synthetic bank size=${com.chessvision.ai.core.vision.SyntheticTemplates.bank.size}")
+
+        val classifier = PieceClassifier(app.container.templateBank)
+        val outcome = BoardReader.readOutcome(luma, classifier, null, null, null, false)
+        android.util.Log.i("CVTEST", "readOutcome reason=${outcome.second}")
+        val result = outcome.first
         assertTrue("the reader returned nothing for a real frame", result != null)
         val read = result!!.board.fen.substringBefore(' ')
         val want = Board.Companion.fromFen("$expected w KQkq - 0 1")!!
