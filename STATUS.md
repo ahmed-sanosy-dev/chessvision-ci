@@ -1442,3 +1442,21 @@ not a theme identity: the brown board and the green board share `L27-D18`, and o
 them, which is zoom, not theme. A real theme key needs hue, which the luma pipeline drops. Until then the
 bank can be shared across two themes that happen to have the same brightness - the mismatch flag is the only
 warning.
+
+## Arabic, and what the emulator actually showed
+
+The app pins itself to `ar-EG` in `attachBaseContext`, every screen string now comes from `values-ar`, and the
+emulator screenshot from run 50683966027 shows the home screen right to left with Arabic labels ("إعداد الرقعة
+لأول مرة", "التقاط الشاشة مقفول", "إطارات اتحللت", and the bar: الرئيسية / مباشر / مراجعة / الأركان / السجل /
+الإعدادات). The same screenshot showed the review-mode dialog still English, which is now converted too.
+
+What stayed English on purpose: library names (AndroidX, Stockfish, ChessMenthol), and the Latin digits in
+FEN, evaluation and depth.
+
+## The emulator capture is black while screenrecord runs
+
+Measured twice: runs that recorded the screen during the instrumented tests logged 122, then 65,
+`frame too dark (mean=0)` lines and scored 0/64 on every scenario, while `adb exec-out screencap` on the same
+device produced a correct picture and the resumed activity was `com.chessvision.boardlab`. Recording now runs
+only after the tests. This is a property of the emulator's display pipeline, not of the reader: the same
+reader read the same board on the same emulator in runs without screenrecord.
