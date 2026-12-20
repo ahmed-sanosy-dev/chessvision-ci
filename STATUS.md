@@ -572,3 +572,38 @@ that position.
 
 What this does NOT prove: a physical phone, a real chess app's board, or a live-game session. Those
 still need the user's device.
+
+## 2026-12-20 11:25 - reading a real app's board: learn the pieces from the initial position
+
+The user ran the APK on his phone against a real chess app. Live showed an empty FEN and "analysis off
+during capture"; review showed `r4p2/1rp5/7N/NR6/...` with zero kings.
+
+Reproduced without the phone by cropping the board out of his screenshot, scaling it to a 1080-wide
+screen and feeding it to the shipping reader: same garbage. Measured causes:
+
+1. Best template score per cell on that screen was 0.56-0.80 against a 0.72 accept, so most cells fell
+   through to the silhouette fallback. On BoardLab the scores are 0.9+ because BoardLab draws the very
+   artwork the bank was built from - the emulator proof never tested unknown artwork.
+2. The app draws its coordinates (a-h, 1-8) inside the edge squares. Those cells read as white rooks
+   on empty squares: half of the garbage.
+3. `training` started false, so live capture never analysed at all.
+
+Fixes, in this commit:
+
+- `TrainingController` starts on and resets on: live capture analyses from the first frame, and the
+  guard - not a hidden switch - is what suspends suggestions at a competitive pace.
+- `PieceClassifier.learnFromInitialPosition`: when the screen shows the initial position (eight pieces
+  on the first and last ranks, eight pawns on the second and seventh, at most two stray cells per
+  middle rank for coordinates), each occupied cell's own patch becomes a template for that piece. The
+  first frame teaches the app whatever artwork the other app draws, and the read of that frame is the
+  initial position by construction.
+- Once a board's pieces are learned, a cell that matches none of them is empty. The ink fallback is
+  gone for learned boards, which is what turned coordinate glyphs into pieces.
+
+Measured on the user's own screenshot, one classifier, two frames:
+
+    frame 1  rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR  legal  learned 32 templates
+    frame 2  rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR  legal   (e2-e4 played on that screen)
+
+Both exact. Frame 2 is the same screenshot with a pawn moved by hand, which is the closest thing to a
+mid-game frame available without the phone.
