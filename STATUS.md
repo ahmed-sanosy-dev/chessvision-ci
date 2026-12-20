@@ -783,3 +783,45 @@ Measured, JVM harness (`ReadOne`, forced quad, same code path the app uses for s
 
 So the check rejects the two non-board regions and does not disturb the three real ones. Still open in
 P0-2: snapping hand-placed corners to the real grid, and storing the quad relative to the frame size.
+
+## 20 December - P0-2 corner snapping: the existing aligner does nothing (measured)
+
+Wired `GridAligner.alignDetailed` into the hand-placed-corner path (strict, then relaxed, falling back
+to the user's quad), behind `cv.snapCorners`. A/B on `v2_100` with the exact quad and with quads offset
+by 6 and 12 px:
+
+| quad | snapping off | snapping on |
+|---|---|---|
+| 1,382,574 (exact) | legal FEN, 3 wrong cells | identical |
+| 7,388,574 (+6 px) | refused, White has 0 kings | identical (no snap) |
+| 13,394,574 (+12 px) | refused, not a board | identical (no snap) |
+| 51,426,472 (wrong board's quad) | refused, not a board | identical (no snap) |
+
+So `alignDetailed` does not move a hand-placed quad onto the grid: the same conclusion the detector
+path already reached (phase correct 0/214). Corner snapping needs a different mechanism - a search over
+the quad's position and scale that scores the *whole grid's* checkerboard contrast and line energy, not
+a per-edge fit. Not implemented.
+
+Ordering bug found while measuring: `checkBoard` runs before any snapping, so an offset quad is rejected
+before a snap could rescue it. When snapping is implemented it must run first and be re-verified after.
+
+## 20 December - piece accuracy on the user's own set: what was tried and what the numbers say
+
+Target (parent's gate): `v2_40`, `v2_100`, `v2_130` all 64/64 on his grey stone pieces. Current state:
+`v2_100` legal with 3 wrong cells, `v2_40` and `v2_130` refused.
+
+Three per-cell features were measured in Python on the known cells of `v2_100` (a1 R, h1 R, h4 r, a8 r,
+h8 r, d1 Q, e1 K, c1 B, b1 N, g1 N), each trying to separate rook from queen:
+
+1. **Raw patch NCC** (what ships): the black rook at h4 scores 0.861 against the *queen* template.
+2. **Binary ink mask** against the cell's square colour, then top-band width ratio: two white rooks on
+   dark squares measured 0.78 and 0.46. No threshold separates them from the queen at 0.36.
+3. **Edge (gradient) row profile**: rooks gave top profiles 0.00/0.38/0.07, 0.31/0.26/0.02,
+   0.19/0.17/0.26, 0.56/0.40/0.09, 0.14/0.23/0.51; the queen gave 0.08/0.11/0.24. Overlapping.
+
+Conclusion, with evidence: on this artwork none of these three per-cell features separates rook from
+queen, so a threshold or a weighting tweak on the same features is not the fix. The next step is a
+different classifier - segment the piece by its outline (the pieces are grey stone with a dark outline,
+so a single-colour mask is unstable), normalise to the silhouette's bounding box, and match a shape
+descriptor; learn the descriptors from the verified start position the same way the patch bank is
+learned today. That is a build-and-measure cycle of its own and is not started.

@@ -237,7 +237,18 @@ object BoardReader {
         // The detector's rectangle is only a starting guess. The grid is built from the board's own
         // lines; when they do not form an even square grid the read is refused rather than guessed.
         val aligned = if (forcedQuad != null) {
-            GridAligner.AlignResult(forcedQuad, true, "manual corners")
+            // Hand-placed corners are a tap on a thumbnail, and the report's video shows them landing on
+            // the board's white frame rather than on the squares. Snapping them to the grid the board
+            // actually has is what turns that into a readable quad.
+            if (Tuning.float("cv.snapCorners", 1f) <= 0f) {
+                GridAligner.AlignResult(forcedQuad, true, "manual corners")
+            } else {
+                val strictFit = GridAligner.alignDetailed(image, forcedQuad)
+                if (strictFit.ok) strictFit else {
+                    val relaxed = GridAligner.alignDetailed(image, forcedQuad, strict = false)
+                    if (relaxed.ok) relaxed else GridAligner.AlignResult(forcedQuad, true, "manual corners (not snapped)")
+                }
+            }
         } else {
             // The detector now resolves the grid's cell phase itself, on the flat strip outside the
             // board. Re-fitting the grid lines here threw that away: measured over 214 detected
