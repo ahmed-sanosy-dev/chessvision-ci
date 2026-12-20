@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -75,7 +77,7 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
         )
         Spacer(Modifier.height(12.dp))
 
-        OutlinedButton(onClick = onImport) { Text("Import screenshot") }
+        OutlinedButton(onClick = onImport) { Text(stringResource(R.string.import_screenshot)) }
         if (captured != null && imported != null) {
             OutlinedButton(onClick = { useImport = !useImport }) {
                 Text(if (useImport) "Use captured board" else "Use imported screenshot")
@@ -171,14 +173,14 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
                     vm.setManualQuad(image, quad, useImport) { saved = true }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-            ) { Text("Save corners") }
-            OutlinedButton(onClick = { corners = emptyList(); saved = false }) { Text("Clear taps") }
+            ) { Text(stringResource(R.string.save_corners)) }
+            OutlinedButton(onClick = { corners = emptyList(); saved = false }) { Text(stringResource(R.string.clear_taps)) }
         }
 
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { vm.clearManualQuad() }) { Text("Forget saved corners") }
-            OutlinedButton(onClick = onOpenReview, enabled = saved) { Text("Check the board") }
+            OutlinedButton(onClick = { vm.clearManualQuad() }) { Text(stringResource(R.string.forget_saved_corners)) }
+            OutlinedButton(onClick = onOpenReview, enabled = saved) { Text(stringResource(R.string.check_the_board)) }
         }
 
         Spacer(Modifier.height(10.dp))

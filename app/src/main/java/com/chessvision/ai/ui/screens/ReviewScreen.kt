@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -131,7 +133,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     OutlinedButton(onClick = { eraseMode = true; brush = null }) {
                         Text(if (eraseMode) "Erasing" else "Erase")
                     }
-                    OutlinedButton(onClick = { brush = null; eraseMode = false }) { Text("Clear brush") }
+                    OutlinedButton(onClick = { brush = null; eraseMode = false }) { Text(stringResource(R.string.clear_brush)) }
                 }
             }
         }
@@ -150,15 +152,15 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 OutlinedTextField(
                     value = fenText,
                     onValueChange = { fenText = it },
-                    label = { Text("FEN") },
+                    label = { Text(stringResource(R.string.fen)) },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage("FEN loaded") }) { Text("Load FEN") }
-                    OutlinedButton(onClick = { fenText = board.fen }) { Text("Use current") }
-                    OutlinedButton(onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen }) { Text("Reset") }
+                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage("FEN loaded") }) { Text(stringResource(R.string.load_fen)) }
+                    OutlinedButton(onClick = { fenText = board.fen }) { Text(stringResource(R.string.use_current)) }
+                    OutlinedButton(onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen }) { Text(stringResource(R.string.reset)) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -193,17 +195,17 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     Button(
                         onClick = { vm.analyzeReviewBoard() },
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-                    ) { Text("Analyse") }
+                    ) { Text(stringResource(R.string.analyse)) }
                     val guided by vm.guideImage.collectAsState()
                     if (guided != null) {
                         val settings by vm.settings.collectAsState()
                         OutlinedButton(onClick = { vm.learnFromLiveFrame() }, enabled = settings.setupStep == 3 && validation.isLegal) {
-                            Text("Learn from live board")
+                            Text(stringResource(R.string.learn_from_live_board))
                         }
                     } else {
-                        OutlinedButton(onClick = { vm.learnFromImportedBoard() }) { Text("Learn pieces") }
+                        OutlinedButton(onClick = { vm.learnFromImportedBoard() }) { Text(stringResource(R.string.learn_pieces)) }
                     }
-                    OutlinedButton(onClick = { vm.saveCurrentBoard() }) { Text("Save") }
+                    OutlinedButton(onClick = { vm.saveCurrentBoard() }) { Text(stringResource(R.string.save)) }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(vm.templateSummary(), fontSize = 11.sp, color = ChessColors.TextSecondary)
@@ -211,7 +213,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onBack) { Text("Back") }
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         Spacer(Modifier.height(24.dp))
     }
 }

@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +49,7 @@ fun SetupGuidePanel(
                         }
                     }
                     if (step == 1 && captureActive && !hasFrame) Text("لو الرقعة ما ظهرتش، افتح الأركان واختار لقطة من الصور.", color = ChessColors.TextSecondary)
-                    TextButton(onClick = skip) { Text("Skip") }
+                    TextButton(onClick = skip) { Text(stringResource(R.string.skip)) }
                 }
             }
         }

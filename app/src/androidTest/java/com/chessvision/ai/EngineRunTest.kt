@@ -231,11 +231,11 @@ class EngineRunTest {
         intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         context.startActivity(intent)
         device.wait(Until.hasObject(By.text("ChessVision AI")), 30_000)
-        tapAny("I understand")
+        tapAny("I understand", "فهمت")
         Thread.sleep(500)
-        tapAny("Skip")
+        tapAny("Skip", "تخطّي")
         Thread.sleep(500)
-        if (!tapAny("Start capture", "Start capture ")) return false
+        if (!tapAny("Start capture", "ابدأ الالتقاط")) return false
         var consented = false
         val deadline = System.currentTimeMillis() + 20_000
         while (System.currentTimeMillis() < deadline) {
@@ -296,7 +296,7 @@ class EngineRunTest {
         val container = (context as ChessVisionApp).container
         val deadline = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < deadline && container.visionState.capture.value.active) {
-            tapAny("Stop capture")
+            tapAny("Stop capture", "إيقاف الالتقاط")
             Thread.sleep(500)
         }
         log("capture stopped")

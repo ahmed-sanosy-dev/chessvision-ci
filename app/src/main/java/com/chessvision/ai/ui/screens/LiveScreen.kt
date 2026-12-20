@@ -1,5 +1,7 @@
 package com.chessvision.ai.ui.screens
 
+import com.chessvision.ai.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,7 +98,7 @@ fun LiveScreen(
                     Button(
                         onClick = onStartCapture,
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-                    ) { Text("Start screen capture") }
+                    ) { Text(stringResource(R.string.start_screen_capture)) }
                 }
             }
             return@Column
@@ -142,7 +144,7 @@ fun LiveScreen(
                     Button(
                         onClick = { vm.resumeReviewMode() },
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Amber, contentColor = ChessColors.Ink),
-                    ) { Text("I am reviewing - resume analysis") }
+                    ) { Text(stringResource(R.string.reviewing_resume)) }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -171,7 +173,7 @@ fun LiveScreen(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onOpenReview) { Text("Correct the board") }
+                        OutlinedButton(onClick = onOpenReview) { Text(stringResource(R.string.correct_the_board)) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -214,8 +216,8 @@ fun LiveScreen(
                         onClick = { shownBoard?.let { vm.analyze(it.fen) } },
                         enabled = shownBoard != null && guard.suggestionsAllowed,
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-                    ) { Text("Analyse position") }
-                    OutlinedButton(onClick = onOpenReview) { Text("Correct board") }
+                    ) { Text(stringResource(R.string.analyse_position)) }
+                    OutlinedButton(onClick = onOpenReview) { Text(stringResource(R.string.correct_board)) }
                 }
             }
         }
@@ -234,8 +236,8 @@ fun LiveScreen(
                 StatRow("Last move", lastMove?.san ?: "-")
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onStopCapture) { Text("Stop capture") }
-                    OutlinedButton(onClick = { vm.saveCurrentBoard() }) { Text("Save session") }
+                    OutlinedButton(onClick = onStopCapture) { Text(stringResource(R.string.stop_capture)) }
+                    OutlinedButton(onClick = { vm.saveCurrentBoard() }) { Text(stringResource(R.string.save_session)) }
                 }
             }
         }
