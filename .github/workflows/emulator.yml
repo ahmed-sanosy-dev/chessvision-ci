@@ -76,6 +76,9 @@ jobs:
             timeout 120 adb install -r -t boardlab/build/outputs/apk/debug/boardlab-debug.apk
             adb shell pm list packages | grep chessvision
             # Visual evidence: the app on a real Android system, as a recording and as stills.
+            # Grant the notification permission first, or the first still is a system dialog instead of
+            # the app (measured: screen-1-home.png was the "Allow notifications?" prompt).
+            adb shell pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
             sleep 8
             timeout 30 adb exec-out screencap -p > artifacts/screen-1-home.png || true
