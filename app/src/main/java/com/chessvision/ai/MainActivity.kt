@@ -77,15 +77,18 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, CaptureService.startIntent(this, result.resultCode, data))
                 vm.onCaptureStarted()
             } catch (t: Throwable) {
-                vm.setMessage("Could not start capture: ${t.message}")
+                vm.setMessage(getString(R.string.capture_start_failed, t.message ?: ""))
             }
         } else {
-            vm.setMessage("Screen capture permission was denied")
+            vm.setMessage(getString(R.string.capture_denied))
         }
     }
 
     private val overlayPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        vm.setMessage(if (Settings.canDrawOverlays(this)) "Overlay permission granted" else "Overlay permission is needed for the floating panel")
+        vm.setMessage(
+                    if (Settings.canDrawOverlays(this)) getString(R.string.overlay_granted)
+                    else getString(R.string.overlay_needed)
+                )
     }
 
     private val importLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -264,8 +267,9 @@ private fun ChessVisionRoot(
                     ReviewScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.HISTORY) {
+                    val sessionLabel = stringResource(R.string.session_number, 0)
                     HistoryScreen(vm = vm, onOpenEntry = { id ->
-                        vm.setMessage("Session #$id")
+                        vm.setMessage(sessionLabel.replace("0", id.toString()))
                     })
                 }
                 composable(Routes.SETTINGS) {
