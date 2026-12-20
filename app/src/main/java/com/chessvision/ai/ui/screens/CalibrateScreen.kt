@@ -67,10 +67,10 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text("Set the board corners", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Text(stringResource(R.string.label_set_board_corners), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Text(
-            "Tap the four corners of the board: top-left, top-right, bottom-right, bottom-left. " +
-                "Set corners on a saved capture frame, or open a screenshot for review.",
+            stringResource(R.string.label_tap_four_corners_hint) +
+                stringResource(R.string.label_set_corners_hint),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
             modifier = Modifier.padding(top = 4.dp),
@@ -80,13 +80,13 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
         OutlinedButton(onClick = onImport) { Text(stringResource(R.string.import_screenshot)) }
         if (captured != null && imported != null) {
             OutlinedButton(onClick = { useImport = !useImport }) {
-                Text(if (useImport) "Use captured board" else "Use imported screenshot")
+                Text(if (useImport) stringResource(R.string.label_use_captured_board) else stringResource(R.string.label_use_imported))
             }
         }
         if (image == null) {
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "Start screen capture first, or import a screenshot, so there is a picture to set the corners on.",
+                    stringResource(R.string.label_start_capture_first),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
@@ -99,7 +99,7 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Tap the four corners")
+                SectionLabel(stringResource(R.string.label_tap_four_corners))
                 Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
@@ -117,7 +117,7 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
                 ) {
                     Image(
                         bitmap = imageBitmap,
-                        contentDescription = "Last captured frame",
+                        contentDescription = stringResource(R.string.label_last_captured_frame),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -185,8 +185,8 @@ fun CalibrateScreen(vm: MainViewModel, onImport: () -> Unit, onOpenReview: () ->
 
         Spacer(Modifier.height(10.dp))
         Text(
-            if (saved) "Board ready to check."
-            else "Corners are read in the order you tapped them.",
+            if (saved) stringResource(R.string.label_board_ready)
+            else stringResource(R.string.label_corners_order),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
             fontSize = 12.sp,

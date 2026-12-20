@@ -63,22 +63,22 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text("Board review", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
+        Text(stringResource(R.string.label_board_review), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Spacer(Modifier.height(4.dp))
         Text(
-            "FEN: " + board.fen,
+            stringResource(R.string.label_fen_prefix) + board.fen,
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.Mint,
         )
         Text(
-            "Side to move: " + board.sideToMove.label +
+            stringResource(R.string.label_side_to_move) + board.sideToMove.label +
                 " · castling: " + board.castling.fen +
                 " · en passant: " + (board.enPassant?.let { com.chessvision.ai.core.chess.Squares.name(it) } ?: "-"),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
         )
         Text(
-            "Tap a square, then pick a piece. Corrections also teach the recogniser this board's piece design.",
+            stringResource(R.string.label_tap_square_piece),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
             modifier = Modifier.padding(top = 4.dp),
@@ -111,7 +111,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Piece palette")
+                SectionLabel(stringResource(R.string.label_piece_palette))
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     for (type in listOf(PieceType.KING, PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT, PieceType.PAWN)) {
@@ -131,7 +131,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { eraseMode = true; brush = null }) {
-                        Text(if (eraseMode) "Erasing" else "Erase")
+                        Text(if (eraseMode) stringResource(R.string.label_erasing) else stringResource(R.string.label_erase))
                     }
                     OutlinedButton(onClick = { brush = null; eraseMode = false }) { Text(stringResource(R.string.clear_brush)) }
                 }
@@ -142,11 +142,11 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Position")
+                SectionLabel(stringResource(R.string.label_position))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SideChip("White to move", board.sideToMove == ChessColor.WHITE) { vm.setSideToMove(ChessColor.WHITE) }
-                    SideChip("Black to move", board.sideToMove == ChessColor.BLACK) { vm.setSideToMove(ChessColor.BLACK) }
+                    SideChip(stringResource(R.string.label_white_to_move), board.sideToMove == ChessColor.WHITE) { vm.setSideToMove(ChessColor.WHITE) }
+                    SideChip(stringResource(R.string.label_black_to_move), board.sideToMove == ChessColor.BLACK) { vm.setSideToMove(ChessColor.BLACK) }
                 }
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
@@ -157,8 +157,9 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 )
                 Spacer(Modifier.height(8.dp))
+                val fenLoadedLabel = stringResource(R.string.label_fen_loaded)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage("FEN loaded") }) { Text(stringResource(R.string.load_fen)) }
+                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage(fenLoadedLabel) }) { Text(stringResource(R.string.load_fen)) }
                     OutlinedButton(onClick = { fenText = board.fen }) { Text(stringResource(R.string.use_current)) }
                     OutlinedButton(onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen }) { Text(stringResource(R.string.reset)) }
                 }
@@ -175,10 +176,10 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("Analysis")
+                SectionLabel(stringResource(R.string.label_analysis))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    engine.score?.toText(board.sideToMove) ?: "Not analysed",
+                    engine.score?.toText(board.sideToMove) ?: stringResource(R.string.label_not_analysed),
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                     color = ChessColors.TextPrimary,
                 )

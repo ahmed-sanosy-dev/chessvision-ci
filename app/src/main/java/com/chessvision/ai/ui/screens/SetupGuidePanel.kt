@@ -36,7 +36,7 @@ fun SetupGuidePanel(
                 } else {
                     Text("إعداد الرقعة لأول مرة", color = ChessColors.TextPrimary)
                     val titles = listOf("١. ابدأ التصوير", "٢. افتح رقعة الشطرنج، وبعدين ارجع", "٣. حدد أركان الرقعة", "٤. علّمه الرقعة")
-                    val buttons = listOf("Start capture", "Use this screen", "Corners", "Board review")
+                    val buttons = listOf(stringResource(R.string.label_start_capture), stringResource(R.string.label_use_this_screen), stringResource(R.string.label_corners), stringResource(R.string.label_board_review))
                     val actions = listOf(startCapture, if (captureActive || hasFrame) selectFrame else startCapture, openCorners, openReview)
                     for (i in titles.indices) {
                         Spacer(Modifier.height(8.dp))
@@ -44,7 +44,7 @@ fun SetupGuidePanel(
                         if (i >= step) {
                             val ready = when (i) { 1 -> hasFrame || !captureActive; 2, 3 -> hasGuideImage; else -> true }
                             Button(enabled = SetupGuide.canRun(step, i, ready), onClick = actions[i]) {
-                                Text(if (i == 1 && !hasFrame && !captureActive) "Start capture" else buttons[i])
+                                Text(if (i == 1 && !hasFrame && !captureActive) stringResource(R.string.label_start_capture) else buttons[i])
                             }
                         }
                     }
