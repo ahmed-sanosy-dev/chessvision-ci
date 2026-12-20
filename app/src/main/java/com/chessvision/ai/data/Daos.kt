@@ -71,8 +71,15 @@ interface TemplateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(entity: TemplateEntity)
 
-    @Query("SELECT * FROM templates WHERE id = 1")
-    suspend fun load(): TemplateEntity?
+    @Query("SELECT * FROM templates WHERE theme = :theme")
+    suspend fun load(theme: String): TemplateEntity?
+
+    /** The most recently taught theme, used at startup before any board has been seen. */
+    @Query("SELECT * FROM templates ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latest(): TemplateEntity?
+
+    @Query("SELECT theme FROM templates ORDER BY updatedAt DESC")
+    suspend fun themes(): List<String>
 
     @Query("DELETE FROM templates")
     suspend fun clear()

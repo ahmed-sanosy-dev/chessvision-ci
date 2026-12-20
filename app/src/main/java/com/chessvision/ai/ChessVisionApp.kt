@@ -62,18 +62,53 @@ class AppContainer(application: Application) {
         }
         scope.launch {
             runCatching {
-                val stored = database.templates().load()
-                if (stored != null) templateBank.replaceWith(TemplateBank.decode(stored.payload))
+                val stored = database.templates().latest()
+                if (stored != null) {
+                    templateBank.replaceWith(TemplateBank.decode(stored.payload))
+                    loadedTheme = stored.theme
+                }
             }
         }
     }
 
-    fun persistTemplates() {
+    /** The theme whose bank is currently in the reader, so a new theme's bank is loaded once per change. */
+    @Volatile
+    var loadedTheme: String = ""
+
+    fun persistTemplates(theme: String = loadedTheme) {
         val payload = templateBank.encode()
+        val key = theme
+        loadedTheme = key
         scope.launch {
-            runCatching { database.templates().save(com.chessvision.ai.data.TemplateEntity(payload = payload, updatedAt = System.currentTimeMillis())) }
+            runCatching {
+                database.templates().save(
+                    com.chessvision.ai.data.TemplateEntity(
+                        theme = key,
+                        payload = payload,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                )
+            }
         }
     }
+
+    /** Loads the bank taught for [theme], if one exists. Returns whether a bank was found. */
+    suspend fun loadTemplatesFor(theme: String): Boolean {
+        if (theme == loadedTheme) return true
+        val stored = runCatching { database.templates().load(theme) }.getOrNull() ?: return false
+        templateBank.replaceWith(TemplateBank.decode(stored.payload))
+        loadedTheme = theme
+        return true
+    }
+
+    /** How many templates are stored for each theme, newest first. */
+    suspend fun templateThemeSummary(): List<Pair<String, Int>> =
+        runCatching {
+            database.templates().themes().mapNotNull { theme ->
+                val row = database.templates().load(theme) ?: return@mapNotNull null
+                theme to TemplateBank.decode(row.payload).counts().values.sum()
+            }
+        }.getOrDefault(emptyList())
 
     /**
      * Re-reads the stored templates into the one bank the reader uses.
@@ -84,7 +119,7 @@ class AppContainer(application: Application) {
     fun reloadTemplatesIntoProcessor() {
         scope.launch {
             runCatching {
-                val stored = database.templates().load() ?: return@runCatching
+                val stored = database.templates().latest() ?: return@runCatching
                 templateBank.replaceWith(TemplateBank.decode(stored.payload))
             }
         }
