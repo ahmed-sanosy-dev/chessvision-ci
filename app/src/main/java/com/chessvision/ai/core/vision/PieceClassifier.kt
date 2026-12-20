@@ -97,6 +97,9 @@ class PieceClassifier(private val bank: TemplateBank) {
                     if (abs(v - bg) > 14f) { sum += v; count++ }
                 }
             }
+            // The mean, not the median: a median was measured on the same three frames and cost one
+            // square on v2_100 (white king read black) and one on v2_130 (bishop colour), without fixing
+            // the pawn on e6 that motivated it. The mean is what ships.
             if (count > 8) ink[reading.square] = sum / count
         }
         val values = occupied.mapNotNull { ink[it.square].takeIf { v -> !v.isNaN() } }
@@ -115,6 +118,13 @@ class PieceClassifier(private val bank: TemplateBank) {
             if (highCount > 0) highCentre = highSum / highCount
         }
         val threshold = (lowCentre + highCentre) / 2f
+        if (System.getProperty("cv.debug") != null) {
+            for (reading in occupied) {
+                val v = ink[reading.square]
+                println("DBG ink sq=%d %.1f thr=%.1f bg=%.1f".format(reading.square, v, threshold,
+                    squareColours?.getOrNull(reading.square) ?: patches[reading.square].backgroundMean))
+            }
+        }
         return readings.map { reading ->
             val value = ink[reading.square]
             if (!reading.occupied || value.isNaN()) reading
