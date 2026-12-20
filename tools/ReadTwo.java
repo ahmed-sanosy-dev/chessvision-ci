@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 public class ReadTwo {
     public static void main(String[] args) throws Exception {
         SyntheticTemplates.INSTANCE.load(new FileInputStream("app/src/main/assets/synthetic_templates.bin").readAllBytes());
+        PieceModel.INSTANCE.load(new FileInputStream("app/src/main/assets/piece_model.bin").readAllBytes());
         PieceClassifier classifier = new PieceClassifier(new TemplateBank());
         for (String path : args) {
             BufferedImage img = ImageIO.read(new File(path));

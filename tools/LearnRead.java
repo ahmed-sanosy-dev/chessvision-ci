@@ -28,6 +28,7 @@ public class LearnRead {
 
     public static void main(String[] args) throws Exception {
         SyntheticTemplates.INSTANCE.load(new FileInputStream("app/src/main/assets/synthetic_templates.bin").readAllBytes());
+        PieceModel.INSTANCE.load(new FileInputStream("app/src/main/assets/piece_model.bin").readAllBytes());
         PieceClassifier classifier = new PieceClassifier(new TemplateBank());
         var learn = BoardReader.INSTANCE.readOutcome(load(args[0]), classifier, null, quad(args[1]), null, false);
         RecognitionResult first = learn.getFirst();
