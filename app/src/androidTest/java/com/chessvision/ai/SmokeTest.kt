@@ -61,8 +61,13 @@ class SmokeTest {
                 "home screen never showed the app title",
                 device.wait(Until.hasObject(By.text("ChessVision AI")), 60_000)
             )
-            val hasStart = device.hasObject(By.text("Start capture"))
-            val hasStop = device.hasObject(By.text("Stop capture"))
+            // The app UI is Arabic now; the labels are checked in both languages so the smoke test
+            // measures the screen, not the locale (measured: this test failed with "showed neither the
+            // first-run guide nor a capture button" once the Arabic strings landed).
+            val hasStart = device.hasObject(By.text("Start capture")) ||
+                device.hasObject(By.text("ابدأ الالتقاط"))
+            val hasStop = device.hasObject(By.text("Stop capture")) ||
+                device.hasObject(By.text("إيقاف الالتقاط"))
             val hasGuide = device.hasObject(By.text("إعداد الرقعة لأول مرة"))
             assertTrue(
                 "home screen showed neither the first-run guide nor a capture button",
