@@ -715,3 +715,33 @@ Measured after: `v2_40` -> `rnbqkbnr/pppp1ppp/4P3/8/8/3P4/PPP1PPPP/RNBQKBNR` (ba
 one pawn colour still wrong) and then refused as 9 white pawns; `f1_8` with stale corners -> no read;
 the real-app fixtures still read exactly. Accuracy on his piece set is close but not exact yet: `v2_100`
 comes back legal with a few wrong cells (h4 rook read as a queen, c1/d1 shifted).
+
+## 20 December - P0-1: matching tolerant of a few pixels of grid error
+
+The user's report measures raw-patch NCC collapsing to 0/32 pieces at a 4 px grid error on a 73 px
+cell. Re-measured here on the code, not by simulation, with the learned-bank path (learn 32 templates
+from the clean start frame, then read a perturbed copy of it). Held-out perturbation, separate from the
+frames used to pick the search window:
+
+| condition            | before            | after             |
+|----------------------|-------------------|-------------------|
+| clean                | exact 64/64       | exact 64/64       |
+| shift 2 px           | no board found    | no board found (detector, not the matcher) |
+| shift 4 px           | exact 64/64       | exact 64/64       |
+| shift 6 px           | 0 kings, refused  | **exact 64/64**   |
+| scale +2 %           | exact 64/64       | exact 64/64       |
+| scale +4 %           | 0 kings, refused  | 0 kings, refused  |
+
+What changed: `PieceClassifier.patchVectorAt` re-samples a patch at a fractional offset and scale, and
+`bestOverPerturbations` searches offsets of -2/0/+2 patch pixels (about +/-5 px on a 73 px cell) and
+scales of 0.96/1.0/1.04, keeping the best score. It runs only when the unshifted match is below the
+accept, so an aligned frame costs nothing. Toggle: `cv.shiftSearch=0`.
+
+Still open in this item: shift 2 px is rejected by the *detector* before the matcher runs (P0-2), and a
++4 % scale error still loses the pieces. Both are P0-2/P0-1 follow-ups, not regressions: the same
+conditions failed before the change too.
+
+Also in the working tree, not yet used for any decision: `TemplateBank.correlation` weights the top 45 %
+of the patch 2x. Measured on the user's `v2_100` frame it did not fix the rook/queen confusion, and a
+top-band silhouette ratio was measured at 0.40-0.80 for two identical white rooks, so no shape rule is
+applied from it. Rook/queen on this artwork stays an open, measured defect.
