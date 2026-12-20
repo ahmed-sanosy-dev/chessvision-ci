@@ -498,3 +498,21 @@ What this means for the reader: the app read `1rnbqkbn` off a screen that really
 shifted one cell, so that read was correct. The only reader errors visible in the cell grid are the
 four knights read as kings (b1, g1, b8, g8), which is a classifier confusion, not geometry. The
 one-cell-shift hunt was chasing a helper-app rendering fault.
+
+## 2026-12-20 09:24 - the back rank really is drawn with seven pieces
+
+Run 50592307324 (63e792c) is the first with alpha-correct piece assets. The squares are visible behind
+the pieces now, and the pixels of the UiAutomator screenshot are unambiguous (180 px wide grab, cell
+21.6 px, board x 4..177):
+
+    rank 8   piece ink at x 31-39, 51-61, 75-83, 93-108, 120-124, 139-148, 159-169  -> cells 1..7
+    rank 7   piece ink at x 12-15, 34-37, 55-59, 77-80, 99-102, 120-124, 142-145, 163-167 -> cells 0..7
+
+So rank 8 holds seven pieces starting one cell in, exactly what a FEN row of `1rnbqkbn` renders. The
+app's read of `1rnbqkbn` is therefore a correct read of that screen, and 56/64 is the score the helper
+app's board deserves. Squares themselves are a correct checkerboard on every rank.
+
+The mid scenario still shows the start position even after onNewIntent, so the helper app is not
+reliably switching positions. The test now force-stops BoardLab before every scenario and logs its
+status line (`boardlab status: FEN=... SET=... TAPS=... RECT=...`), which says exactly which FEN the
+helper app believes it is showing. That is the next thing to read before touching the reader again.
