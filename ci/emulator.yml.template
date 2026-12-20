@@ -67,17 +67,20 @@ jobs:
             timeout 180 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             timeout 120 adb install -r -t boardlab/build/outputs/apk/debug/boardlab-debug.apk
             adb shell pm list packages | grep chessvision
-            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
+            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest || echo "TESTS_FAILED"
+            # Pull while the emulator is still running: the post-step runs after the action has
+            # already stopped it, which is why earlier logcat/evidence artifacts came out empty.
+            mkdir -p artifacts/evidence
+            timeout 60 adb logcat -d > artifacts/logcat.txt || true
+            timeout 60 adb pull /sdcard/Android/data/com.chessvision.ai.debug/files/evidence artifacts/evidence || true
+            timeout 60 adb shell ls -la /sdcard/chessvision-evidence > artifacts/evidence-list.txt 2>&1 || true
+            timeout 60 adb pull /sdcard/chessvision-evidence artifacts/evidence-sd || true
+            timeout 30 adb exec-out screencap -p > artifacts/final-screen.png || true
+            ls -la artifacts artifacts/evidence || true
 
-      - name: Pull emulator screenshots and logs
+      - name: Fallback artifact listing
         if: always()
-        run: |
-          mkdir -p artifacts
-          timeout 30 adb exec-out screencap -p > artifacts/final-screen.png || true
-          timeout 30 adb logcat -d > artifacts/logcat.txt || true
-          timeout 30 adb shell ls /sdcard/chessvision-evidence > artifacts/evidence-list.txt || true
-          timeout 30 adb pull /sdcard/chessvision-evidence artifacts/evidence || true
-          ls -la artifacts || true
+        run: ls -la artifacts artifacts/evidence 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()

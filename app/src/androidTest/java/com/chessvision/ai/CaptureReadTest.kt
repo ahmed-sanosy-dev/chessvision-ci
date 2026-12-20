@@ -77,7 +77,7 @@ class CaptureReadTest {
             val bitmap = android.graphics.Bitmap.createBitmap(
                 preview.argb, preview.width, preview.height, android.graphics.Bitmap.Config.ARGB_8888
             )
-            val dir = java.io.File("/sdcard/chessvision-evidence")
+            val dir = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "evidence")
             dir.mkdirs()
             java.io.FileOutputStream(java.io.File(dir, "frame-$tag.png")).use { out ->
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
