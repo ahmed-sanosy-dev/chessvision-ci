@@ -36,6 +36,19 @@ class TemplateBank(initial: List<Entry> = emptyList()) {
 
     fun clear() = entries.clear()
 
+    /**
+     * Replaces this bank's contents with another's, keeping this object.
+     *
+     * The live reader, the review screen, learning, clearing and persistence must all act on one bank.
+     * Swapping the *reference* left the frame processor holding the instance it captured at start-up, so
+     * a bank loaded from the database never reached the reader and the template count on screen belonged
+     * to a different object (report P0-4). Replacing the contents cannot have that problem.
+     */
+    fun replaceWith(other: TemplateBank) {
+        entries.clear()
+        entries.addAll(other.snapshot())
+    }
+
     fun remove(type: PieceType, color: Color) {
         entries.removeAll { it.type == type && it.color == color }
     }

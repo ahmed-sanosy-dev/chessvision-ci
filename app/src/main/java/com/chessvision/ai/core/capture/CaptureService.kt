@@ -299,7 +299,9 @@ class CaptureService : Service() {
         val pixelStride = plane.pixelStride
         val width = image.width
         val height = image.height
-        val step = max(1, width / maxWidth)
+        // Integer division gave step = 1 for a 1080 px frame and a 640 px target, so nothing was
+        // downscaled and every frame stayed 1080x2400 (report R-3). Round up instead.
+        val step = max(1, kotlin.math.ceil(width.toDouble() / maxWidth.toDouble()).toInt())
         val outW = max(1, width / step)
         val outH = max(1, height / step)
         val data = IntArray(outW * outH)
@@ -330,7 +332,9 @@ class CaptureService : Service() {
         val pixelStride = plane.pixelStride
         val width = image.width
         val height = image.height
-        val step = max(1, width / maxWidth)
+        // Integer division gave step = 1 for a 1080 px frame and a 640 px target, so nothing was
+        // downscaled and every frame stayed 1080x2400 (report R-3). Round up instead.
+        val step = max(1, kotlin.math.ceil(width.toDouble() / maxWidth.toDouble()).toInt())
         val outW = max(1, width / step)
         val outH = max(1, height / step)
         val pixels = IntArray(outW * outH)

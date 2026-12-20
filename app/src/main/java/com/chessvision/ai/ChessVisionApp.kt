@@ -30,9 +30,8 @@ class AppContainer(application: Application) {
     /** In memory only: a restart always comes back with live analysis off. */
     val training = TrainingController()
 
-    @Volatile
-    var templateBank: TemplateBank = TemplateBank()
-        private set
+    /** One bank for the whole process: the reader, the UI and persistence all use this object. */
+    val templateBank: TemplateBank = TemplateBank()
 
     val frameProcessor: FrameProcessor by lazy {
         FrameProcessor(
@@ -64,7 +63,7 @@ class AppContainer(application: Application) {
         scope.launch {
             runCatching {
                 val stored = database.templates().load()
-                if (stored != null) templateBank = TemplateBank.decode(stored.payload)
+                if (stored != null) templateBank.replaceWith(TemplateBank.decode(stored.payload))
             }
         }
     }
@@ -76,8 +75,19 @@ class AppContainer(application: Application) {
         }
     }
 
+    /**
+     * Re-reads the stored templates into the one bank the reader uses.
+     *
+     * Kept as a named action instead of an empty stub: the report found this function doing nothing while
+     * the UI claimed the templates had been reloaded.
+     */
     fun reloadTemplatesIntoProcessor() {
-        // FrameProcessor reads the bank through the classifier, so swap in a fresh one.
+        scope.launch {
+            runCatching {
+                val stored = database.templates().load() ?: return@runCatching
+                templateBank.replaceWith(TemplateBank.decode(stored.payload))
+            }
+        }
     }
 }
 
