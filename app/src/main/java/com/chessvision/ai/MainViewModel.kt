@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import kotlin.math.roundToInt
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.chessvision.ai.core.chess.Board
@@ -139,6 +140,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        // One bank per board theme: when a board of a different theme appears, switch to the bank taught
+        // for it. When there is none, keep the current bank but say so instead of pretending it fits.
+        viewModelScope.launch {
+            visionState.recognition.collect { result ->
+                if (result == null) return@collect
+                val theme = themeKeyOf(result, result.quad.sideEstimate / 8f)
+                if (theme == container.loadedTheme) {
+                    bankThemeMismatch = false
+                    return@collect
+                }
+                if (container.loadTemplatesFor(theme)) {
+                    bankThemeMismatch = false
+                    _message.value = "Loaded the templates taught for this board theme"
+                } else {
+                    bankThemeMismatch = true
+                }
+            }
+        }
         if (settings.value.setupStep in 2..3) viewModelScope.launch {
             val image = withContext(Dispatchers.IO) {
                 runCatching {
@@ -283,12 +302,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Teaches the recogniser the piece design of the board currently loaded, so later captures of
      * the same app classify by template instead of by silhouette guesswork.
      */
+    /**
+     * The theme of a recognised board, as the key its learned bank is stored under: the two square colours
+     * and the cell size, each bucketed, because two boards that differ in any of them need separate banks.
+     */
+    private fun themeKeyOf(result: RecognitionResult, cellSizePx: Float): String =
+        "L%d-D%d-C%d".format(
+            (result.lightMean / 8f).roundToInt(),
+            (result.darkMean / 8f).roundToInt(),
+            (cellSizePx / 4f).roundToInt(),
+        )
+
     fun learnFromImportedBoard() {
         val importedBoard = _imported.value
         if (importedBoard == null) {
             _message.value = "Import or capture a board first"
             return
         }
+        val themeKey = themeKeyOf(importedBoard.result, importedBoard.result.quad.sideEstimate / 8f)
         viewModelScope.launch(Dispatchers.Default) {
             val (learned, agreement) = BoardReader.learnTemplates(
                 image = importedBoard.image,
@@ -304,7 +335,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
                 return@launch
             }
-            container.persistTemplates()
+            container.persistTemplates(themeKey)
             _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
         }
     }
@@ -317,6 +348,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _message.value = "Start capture and show a board first"
             return
         }
+        val themeKey = themeKeyOf(result, result.quad.sideEstimate / 8f)
         viewModelScope.launch(Dispatchers.Default) {
             val (learned, agreement) = BoardReader.learnTemplates(
                 image = image,
@@ -332,7 +364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
                 return@launch
             }
-            container.persistTemplates()
+            container.persistTemplates(themeKey)
             _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. " +
                 "Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
             if (learned > 0 && image === _guideImage.value) {
@@ -349,10 +381,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = "Piece templates cleared"
     }
 
+    /** True when the bank in the reader was taught on a different board theme. */
+    var bankThemeMismatch: Boolean = false
+        private set
+
     fun templateSummary(): String {
         val counts = container.templateBank.counts()
         if (counts.isEmpty()) return "No templates learned yet"
-        return counts.entries.joinToString(", ") { "${it.key} x${it.value}" }
+        val learned = counts.entries.joinToString(", ") { "${it.key} x${it.value}" }
+        val theme = container.loadedTheme.ifEmpty { "unset" }
+        val warning = if (bankThemeMismatch) " (taught on another board theme)" else ""
+        return "$learned\ntheme $theme$warning"
     }
 
     // ---- persistence -------------------------------------------------------------

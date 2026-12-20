@@ -1418,3 +1418,27 @@ in the first scenario. Same code, different result, so the failure is the emulat
 foreground app between scenarios), not the reader. The test now reopens the board and looks once more before
 failing a scenario, and logs the retry's read. Until a run passes with the recording attached, no number from
 this test counts as evidence.
+
+## Per-theme template banks, and the limit of the theme key
+
+Templates now persist one row per board theme instead of one row overall, with a Room 1->2 migration that
+keeps the old bank under the empty theme. A recognition switches to the bank taught for its theme, and when
+there is none the current bank stays with `bankThemeMismatch` set and the settings summary says "taught on
+another board theme".
+
+The key is the two square colours and the cell size, each bucketed (`L<light/8>-D<dark/8>-C<cell/4>`).
+Measured on the real frames:
+
+| frame | light | dark | cell px | key |
+|---|---|---|---|---|
+| v2_100 | 219.0 | 144.0 | 71.8 | L27-D18-C18 |
+| v2_130 | 219.0 | 144.0 | 71.8 | L27-D18-C18 |
+| v2_40 | 217.7 | 144.8 | 59.0 | L27-D18-C15 |
+| image-15676af0 (brown/stone) | 220.0 | 144.0 | 133.2 | L27-D18-C33 |
+| image-d990b5b6 (wood/stone) | 171.7 | 98.2 | 132.6 | L21-D12-C33 |
+
+Two positions of the same app and theme land on the same key, which is what the feature needs. But the key is
+not a theme identity: the brown board and the green board share `L27-D18`, and only the cell size separates
+them, which is zoom, not theme. A real theme key needs hue, which the luma pipeline drops. Until then the
+bank can be shared across two themes that happen to have the same brightness - the mismatch flag is the only
+warning.
