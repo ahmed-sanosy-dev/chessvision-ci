@@ -638,3 +638,21 @@ Run 50616189462 (ad5a56b): the capture test read all three positions exactly - i
 `RealAppReadTest`: `FileNotFoundException: real_app_start.png`. Assets bundled with the androidTest APK
 belong to the instrumentation's context, not the app under test's, so the test now reads them from
 `InstrumentationRegistry.getInstrumentation().context`.
+
+## 2026-12-20 14:27 - green: 5 tests, 0 failures
+
+Run 50622190372 (5be51bb) finished **success**:
+
+    CaptureReadTest    initial position   64/64
+    CaptureReadTest    mid-game           64/64
+    CaptureReadTest    1.e4 e5 2.Nf3 Nc6  64/64
+    RealAppReadTest    detected quad 92.7,97.3 side 391.8 score 0.72
+                       first read rnbqkbnr/... legal, learned 32 templates
+                       e2-e4 frame read with the learned bank
+    EngineRunTest      Ng5 depth 16 (+0.08), move legal in the position the reader produced
+    EngineRunTest      guard suspended at live pace, not at review pace
+    SmokeTest          home screen
+
+APK built from 5be51bb: /downloads/ChessVisionAI-1.3.4-arm64-debug.apk, 45,659,424 bytes,
+sha256 046aa8019b0cc1de3135790d3328454ca9b09ee2d69718afaf7f1c4089843382 (arm64, contains
+lib/arm64-v8a/libstockfish.so and assets/synthetic_templates.bin).
