@@ -138,6 +138,93 @@ object QuadSnapper {
      * 1.06. Then fine, half a percent around the winner. The board's own size is used for the shift
      * range, so the same search works on a thumbnail and on a 1440 px screen.
      */
+
+    /**
+     * Snaps by phase: eight candidate positions per axis, and only a clear winner is accepted.
+     *
+     * The free search over 845 candidates could not be trusted: several of them tied at the maximum,
+     * so the winner was decided by search order, and a variant that also moved the scale slid a
+     * correctly placed quad off its own grid. A chessboard's grid has one phase, so the honest question
+     * is which of eight offsets puts the grid lines on the squares' boundaries - and whether one of them
+     * is clearly better than the rest. Position only; scale is left exactly as the user placed it.
+     *
+     * The margin is a z-score over the eight candidates, not a raw energy: raw energy is not comparable
+     * between boards of different contrast, so a fixed threshold on it was meaningless.
+     */
+    data class PhaseSnap(val quad: BoardQuad, val du: Float, val dv: Float, val zU: Float, val zV: Float, val ok: Boolean)
+
+    fun snapPhase(image: LumaImage, quad: BoardQuad, minZ: Float = 1.2f): PhaseSnap {
+        val width = hypot(quad.x1 - quad.x0, quad.y1 - quad.y0).coerceAtLeast(1f)
+        val cell = width / 8f
+        val (ax, ay) = run {
+            val a = QuadSampler(quad).point(1f, 0f)
+            val b = QuadSampler(quad).point(0f, 0f)
+            val len = hypot(a.first - b.first, a.second - b.second).coerceAtLeast(1e-3f)
+            (a.first - b.first) / len to (a.second - b.second) / len
+        }
+        val (bx, by) = run {
+            val a = QuadSampler(quad).point(0f, 1f)
+            val b = QuadSampler(quad).point(0f, 0f)
+            val len = hypot(a.first - b.first, a.second - b.second).coerceAtLeast(1e-3f)
+            (a.first - b.first) / len to (a.second - b.second) / len
+        }
+        // A chessboard repeats every cell, so a search of a whole cell finds the same energy one cell
+        // away and reports a 63 px move. The search is half a cell in each direction, and among
+        // near-equal maxima the smallest move wins: the quad is already close, it just is not exact.
+        val shifts = floatArrayOf(-0.375f, -0.25f, -0.125f, 0f, 0.125f, 0.25f, 0.375f, 0.5f)
+        fun energies(alongX: Boolean): FloatArray {
+            val out = FloatArray(shifts.size)
+            for (k in shifts.indices) {
+                val shift = shifts[k] * cell
+                val dx = (if (alongX) ax else bx) * shift
+                val dy = (if (alongX) ay else by) * shift
+                out[k] = gridLineEnergy(image, quad.translated(dx, dy))
+            }
+            return out
+        }
+        fun best(e: FloatArray): Pair<Float, Float> {
+            val mean = e.average().toFloat()
+            var varSum = 0f
+            for (v in e) varSum += (v - mean) * (v - mean)
+            val sd = kotlin.math.sqrt(varSum / e.size).coerceAtLeast(1e-3f)
+            val max = e.max()
+            var chosen = -1
+            for (i in shifts.indices) {
+                if (e[i] < max - sd * 0.15f) continue
+                if (chosen < 0 || abs(shifts[i]) < abs(shifts[chosen])) chosen = i
+            }
+            return shifts[chosen] to (e[chosen] - mean) / sd
+        }
+        val eu = energies(true)
+        val ev = energies(false)
+        var (su, zu) = best(eu)
+        var (sv, zv) = best(ev)
+        // One-eighth of a cell is 9 px on this board, and the raw matcher still fails at 3 px, so the
+        // coarse phase is only a starting point: refine each axis at 1 px steps around it.
+        fun refine(alongX: Boolean, start: Float): Float {
+            var bestShift = start
+            var bestEnergy = gridLineEnergy(image, quad.translated(
+                (if (alongX) ax else bx) * start * cell, (if (alongX) ay else by) * start * cell))
+            for (i in -3..3) {
+                if (i == 0) continue
+                val shift = start + i * (1f / cell)
+                val e = gridLineEnergy(image, quad.translated(
+                    (if (alongX) ax else bx) * shift * cell, (if (alongX) ay else by) * shift * cell))
+                if (e > bestEnergy) { bestEnergy = e; bestShift = shift }
+            }
+            return bestShift
+        }
+        su = refine(true, su)
+        sv = refine(false, sv)
+        // su/sv are the translations that scored best, so they are applied as they are. Negating them
+        // sent a quad that was 6 px out further out by the same amount - measured, then fixed.
+        val du = su * cell
+        val dv = sv * cell
+        val ok = (du != 0f || dv != 0f) && (zu >= minZ || zv >= minZ)
+        val moved = quad.translated(ax * du + bx * dv, ay * du + by * dv)
+        return PhaseSnap(if (ok) moved else quad, du, dv, zu, zv, ok)
+    }
+
     fun snap(image: LumaImage, quad: BoardQuad, coarseSteps: Int = 3): Snap {
         val width = hypot(quad.x1 - quad.x0, quad.y1 - quad.y0).coerceAtLeast(1f)
         val range = width * 0.03f

@@ -872,3 +872,34 @@ Baseline, JVM harness (`ReadOne`, quad as recorded in the ground-truth file), de
 | `v2_130` | refused: Black has 5 kings | not scored (no FEN published) | several black pieces read as kings |
 
 Legal-FEN rate on the three frames: 1 of 3. This is the number every later change is measured against.
+
+## 20 December - P0-2 corner snapping, third attempt: phase-only snap (measured gain, now default)
+
+`QuadSnapper.snapPhase`: eight phase candidates per axis over half a cell, then a 1 px refinement around
+the winner. Position only - the scale is left exactly as the user placed it, because a variant that also
+moved the scale slid a correctly placed quad off its own grid. The winner is chosen by z-score over the
+eight candidates, and among near-equal maxima the smallest move wins.
+
+Two bugs were found by measuring, not by reading the code:
+1. The search spanned a whole cell, so the periodic checkerboard gave a maximum one cell away: it
+   reported a 63 px move on a quad that was 6 px out.
+2. The chosen translation was applied negated, which pushed a quad 6 px out further out by 9 px.
+
+Measured, JVM harness, `ReadOne` on `v2_100` (`cv.snapCorners=2`):
+
+| quad | before (no snap) | after (phase snap) |
+|---|---|---|
+| 1,382,574 (exact) | 61/64 | **62/64** (d1 queen now read) |
+| 7,388,574 (+6 px) | refused, White has 0 kings | **62/64**, same read as the exact quad |
+| 13,394,574 (+12 px) | refused, not a board | **62/64**, same read as the exact quad |
+| 51,426,472 (wrong board's quad) | refused, not a board | refused, not a board |
+
+No regression on the other material: `real_app_start` and `real_app_e4` read exactly as before, `v2_40`
+still refused (e6 pawn colour), `v2_130` refused but closer (Black has 2 kings, was 5). The held-out
+P0-1 perturbations are unchanged, and scale +4 % is now refused by the board check instead of producing
+0 kings.
+
+Default is now `cv.snapCorners=2`. A 6 px and a 12 px corner error now read exactly as well as a
+correctly placed quad, which is the tolerance the report asked for (±8 % of a cell in position).
+Remaining: `v2_100` is 62/64 (rook/queen on h4 and h1), and the two refused frames are the classifier
+item, not the corners.
