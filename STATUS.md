@@ -1227,3 +1227,30 @@ A chess-rule repair - exactly one king per side, demoting the lower-confidence k
 promoting a queen when a side has no king - was implemented and measured on the same four frames: no frame
 changed from refused to read (0010 became "17 pieces", 0110 became "0 kings"). Reverted, because it moved
 which error surfaced without making a single frame readable.
+
+## 20 December - shape-descriptor classifier, first round: measured, worse, reverted
+
+Built as asked: isolate the piece with an ink mask against its square colour, close and open it to remove
+noise, normalise to the piece's own bounding box, and describe it with a 6x6 density grid (36 numbers),
+four radial band densities (4), and four top-of-piece features - top-band width over the widest row,
+number of runs across the top, top-band ink density, and the density just under it (4). 44 numbers,
+invariant to where the piece sits and how big it is. Learned from the verified start position only, one
+descriptor per piece and colour, and used as a second opinion against the patch matcher.
+
+Measured, learned from the theme's own start screenshot:
+
+| frame | patch matcher only | with the descriptor overruling |
+|---|---|---|
+| 0010 | refused, 0 kings | refused, 0 kings |
+| 0060 | refused, check/wrong turn | refused, check/wrong turn |
+| 0110 | refused, 2 kings | refused, 0 kings |
+| 0162 | **63/64** | refused, 0 kings |
+| `real_app_e4` | exact | **refused, Black has 3 kings** |
+
+So the descriptor does not separate these pieces either, and letting it overrule the matcher made both a
+readable frame and a fixture worse. Reverted; the tree is back at the measured baseline (four ground-truth
+frames: 1 of 4 readable; `v2_100` 62/64; both fixtures exact).
+
+Two rounds of classifier work have now been measured and failed to separate the confused pieces on this
+artwork (the first: patch-space features - mask, edge profile, silhouette ratio, parity, crown band; the
+second: this descriptor). Per the parent's rule, the next decision is the owner's.
