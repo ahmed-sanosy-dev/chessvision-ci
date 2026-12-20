@@ -29,6 +29,8 @@ class ChangeTracker {
         val settledChange: Boolean = false,
         /** True while a difference is waiting to be seen a second time. */
         val awaitingConfirmation: Boolean = false,
+        /** True for a confirmed board that no single legal move explains: shown, but not adopted. */
+        val unexplained: Boolean = false,
     )
 
     private var reference: Board? = null
@@ -64,8 +66,10 @@ class ChangeTracker {
             reference = track.board
             Outcome(track.board, track.move, settledChange = true)
         } else {
-            reference = observed
-            Outcome(observed)
+            // Shown but not adopted (report R-6). A confirmed board that no legal move explains is as
+            // likely to be a misread as a real move, and adopting it silently redefines every later
+            // comparison, so the reference stays where the last legal move put it.
+            Outcome(observed, unexplained = true)
         }
     }
 }
