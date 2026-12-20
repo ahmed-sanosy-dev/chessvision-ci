@@ -42,16 +42,33 @@ class OverlayBoardLayer(context: Context) : View(context) {
     private var doubts: Set<Int> = emptySet()
     private var flipped = false
 
-    fun update(quad: BoardQuad?, move: Move?, doubts: Set<Int>, flipped: Boolean) {
+    /**
+     * Screen pixels per analysis pixel.
+     *
+     * The quad arrives in analysis-image coordinates, and that image is downscaled from the screen
+     * (report R-3/R-4): drawing those numbers straight onto a full-screen view puts the arrow in the
+     * wrong place on any screen wider than the analysis width. 1 means no downscale.
+     */
+    private var scale = 1f
+
+    fun update(quad: BoardQuad?, move: Move?, doubts: Set<Int>, flipped: Boolean, scale: Float = 1f) {
         this.quad = quad
         this.move = move
         this.doubts = doubts
         this.flipped = flipped
+        this.scale = if (scale > 0f) scale else 1f
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
-        val board = quad ?: return
+        val source = quad ?: return
+        val s = scale
+        val board = com.chessvision.ai.core.vision.BoardQuad(
+            source.x0 * s, source.y0 * s,
+            source.x1 * s, source.y1 * s,
+            source.x2 * s, source.y2 * s,
+            source.x3 * s, source.y3 * s,
+        )
         val stepX = (board.x1 - board.x0) / 8f
         val stepY = (board.y2 - board.y0) / 8f
         if (stepX <= 1f || stepY <= 1f) return

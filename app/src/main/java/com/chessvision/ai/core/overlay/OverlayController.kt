@@ -209,11 +209,16 @@ class OverlayController(
                 if (suggestion != null && recognition != null &&
                     !container.visionState.calibrationFrames.isForeground()
                 ) {
+                    // The quad is in analysis-image pixels; the layer draws in screen pixels.
+                    val analysisWidth = container.visionState.lastLuma?.width ?: 0
+                    val screenWidth = service.resources.displayMetrics.widthPixels
+                    val layerScale = if (analysisWidth > 0) screenWidth.toFloat() / analysisWidth else 1f
                     showDrawingLayer()?.update(
                         quad = recognition.quad,
                         move = suggestion,
                         doubts = recognition.squaresNeedingReview.toSet(),
                         flipped = recognition.rotation != 0,
+                        scale = layerScale,
                     )
                 } else {
                     hideDrawingLayer()
