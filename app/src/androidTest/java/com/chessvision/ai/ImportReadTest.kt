@@ -38,6 +38,15 @@ class ImportReadTest {
         val luma = LumaImage.fromArgb(argb, bitmap.width, bitmap.height)
         android.util.Log.i("CVTEST", "import frame ${bitmap.width}x${bitmap.height}")
 
+        // The app loads its synthetic templates from assets in a coroutine at startup; reading before that
+        // finishes leaves an empty bank and the reader returns nothing (measured: "the reader returned
+        // nothing for a real frame" on a frame the JVM harness reads at 62/64).
+        val bankDeadline = System.currentTimeMillis() + 15_000
+        while (app.container.templateBank.size == 0 && System.currentTimeMillis() < bankDeadline) {
+            Thread.sleep(200)
+        }
+        android.util.Log.i("CVTEST", "template bank size=${app.container.templateBank.size}")
+
         val result = BoardReader.read(luma, PieceClassifier(app.container.templateBank), null, null, null, false)
         assertTrue("the reader returned nothing for a real frame", result != null)
         val read = result!!.board.fen.substringBefore(' ')
