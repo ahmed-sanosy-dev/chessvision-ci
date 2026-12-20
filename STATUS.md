@@ -536,3 +536,20 @@ quote in the helper app's launch command. With the quote removed the start posit
 `1r1bqkb1` under the quote - the same one-cell shift, on a position that really was mid-game.
 
 Fixed by passing the placement alone, with no spaces and no quotes.
+
+## 2026-12-20 10:34 - 64/64 on both positions, and the engine proof added
+
+Run 50598575650 (f06f0df) finished **success**. BoardLab's status line confirmed the fix
+(`FEN=rnbqkbnr/...`, no stray quote) and both scenarios read the board exactly:
+
+    boardlab status: FEN=rnbqkbnr/...   got=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR   correct=64/64
+    boardlab status: FEN=r1bqkb1r/...   got=r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R   correct=64/64
+
+Both scenarios ran twice in that run and all four reads were 64/64, through the real
+MediaProjection path, on the shipped reader, with the real cburnett artwork. The knights that had
+been reading as kings were an artefact of the same one-cell shift, not a classifier fault.
+
+`EngineRunTest` is added for the remaining required proof: it puts a real board on screen, reads it
+through the capture path, then runs the bundled Stockfish binary on the FEN the reader produced and
+checks that the returned move is legal in that position, with a real depth and score. It also asserts
+the guard suspends suggestions at live-game pace and stays quiet when stepping through a review.
