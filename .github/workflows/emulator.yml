@@ -67,6 +67,11 @@ jobs:
             # The emulator's display goes black on an idle runner, and a black display captures as
             # mean=0 frames: keep it awake and past the keyguard for the whole run.
             adb shell settings put system screen_off_timeout 2147483647 || true
+            # A "System UI isn't responding" dialog takes the foreground and wedges the display: measured
+            # in screen-1-home.png, where the app never appeared and every projection frame came back
+            # black. Hide error dialogs so an ANR cannot take the screen away from the test.
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure anr_show_background 0 || true
             adb shell input keyevent KEYCODE_WAKEUP || true
             adb shell wm dismiss-keyguard || true
             adb devices -l
