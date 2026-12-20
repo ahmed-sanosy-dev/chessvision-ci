@@ -1350,3 +1350,39 @@ Against the four hand-labelled frames:
 248 of 256 squares across the four. The last frame is the one that still matters for the end-of-game
 claim, and it is not right yet - the shift there is a geometry problem, not a piece problem, and it is the
 next thing to look at.
+
+## 20 December - the chain reaches the final position: 146/154 legal, 255/256 squares on the ground truth
+
+Two changes after the index fix:
+
+1. **The repair no longer runs on a legal board.** Frames are two seconds apart and can contain several
+   moves, so "not one legal move from the previous frame" is normal, not a defect. Repairing on it
+   overwrote correct cells with the previous position - measured: the last frame read 57/64 in the chain and
+   **64/64 read on its own**. Now the repair only runs when the read is *illegal*, and an unreachable but
+   legal board is flagged, never rewritten.
+2. `learnFromConfirmed` snaps the quad exactly as the read path does, and with a learned bank the template's
+   own colour stands instead of the frame clustering (which inverts on this flat piece set).
+
+Measured, learning from frame 0010 with its hand-checked position, then reading 0010-0163 in order:
+
+| measure | value |
+|---|---|
+| frames | 154 |
+| legal FENs | **146** |
+| flagged (legal, but not one move from the previous frame) | 55 |
+| refused | 8 (including frame 0163, which is the result dialog covering the board) |
+| verification agreement on the learning frame | **1.000** |
+
+Against the four hand-labelled frames:
+
+| frame | squares correct |
+|---|---|
+| 0010 | **64/64** |
+| 0060 | 63/64 (one knight invented on g8) |
+| 0110 | **64/64** |
+| 0162 (the final position, after 51.Qg7#) | **64/64** |
+
+**255 of 256 squares.** The chain now reaches the final position exactly, and the one frame it refuses at the
+end is the result dialog, which should be refused.
+
+Fixtures still exact, `v2_100` still 62/64.
