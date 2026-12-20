@@ -1162,3 +1162,38 @@ What the next attempt should do instead: the overlay layer itself should be hidd
 trying to read around it, and the test the report asks for - the same board read with and without the
 overlay drawn - is then a straight comparison. That needs a device or emulator to confirm the timing, so it
 belongs in a run that can build and run the instrumented tests.
+
+## 20 December - the user's real 163-frame match, measured
+
+Material: `frame_0001..frame_0163` from the user's phone (720x1600, one every 2 s, last move `51.Qg7#`
+1-0). JVM harness (`ChainRead`), board quad `x 66, y 278, side 588` - measured from the white frame in
+`frame_0001` and confirmed unchanged in frames 2, 80 and 160.
+
+**Auto-detection does not hold.** `BoardDetector` reports `no board` on frames 1, 40, 80 and 160, and finds
+the board on frame 120 only. The board never moves, so the detector is the weak link, not the geometry.
+
+**Reading the series, learned from the theme's own start-position screenshot (`image-279a0b40`, 12
+templates) with continuity on:**
+
+| measure | value |
+|---|---|
+| frames | 163 |
+| legal FENs published | **93** |
+| flagged `unconfirmed: not one legal move from the previous position` | 31 |
+| refused | 70 (39 "White has 2 kings", 16 "check but wrong side to move", 12 "0 kings", 3 pawn counts) |
+
+**Continuity off (each frame read on its own): 93 legal FENs.** So continuity costs nothing now - but the
+first version of it, which *refused* an unreachable board, took the same series down to **3 legal FENs**:
+one wrong square makes a position unreachable and the previous position then stays stale for every frame
+after it. That was measured, and the rule now publishes the read and flags it instead (report R-6 asks for
+a flag, not a drop).
+
+**The final position is not reached.** `frame_0162` reads `7k/8/5Kq1/8/6P1/8/8/8`, a king-and-queen
+endgame, not the mate after `51.Qg7#`. So the chain cannot yet be confirmed end to end.
+
+Not measured, because there is no per-frame ground truth for this series: the rook/queen error count, and
+whether the 93 legal FENs are *correct* rather than merely legal. Legal is not correct - that is exactly
+the trap this project keeps hitting.
+
+With the built-in synthetic bank instead of the learned one, the same series gives **1** legal FEN
+(`frame_0001`, which is the learning shortcut returning the start position by construction).

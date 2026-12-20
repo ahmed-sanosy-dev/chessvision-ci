@@ -149,6 +149,22 @@ class OverlayController(
         }.getOrNull()
     }
 
+    /**
+     * Hides the arrow and highlight layer for the instant a frame is captured, and shows it again after.
+     *
+     * The overlay is drawn on top of the board, so it is part of what the screen capture sees: measured in
+     * the harness, drawing the arrow and two highlights on `v2_100` turned a legal 62/64 read into
+     * "BLACK has 9 pawns". Hiding it at the source is the fix; reading around it was tried and did not
+     * work. The HUD is a separate view and stays visible - the user still needs to see the state.
+     */
+    fun setHiddenForCapture(hidden: Boolean) {
+        val layer = boardLayer ?: return
+        layer.post { layer.alpha = if (hidden) 0f else 1f }
+    }
+
+    /** True when the drawing layer is currently hidden for a capture. */
+    fun drawingLayerHidden(): Boolean = (boardLayer?.alpha ?: 1f) == 0f
+
     private fun hideDrawingLayer() {
         boardLayer?.let { runCatching { windowManager.removeViewImmediate(it) } }
         boardLayer = null
