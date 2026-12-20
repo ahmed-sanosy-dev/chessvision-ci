@@ -62,9 +62,11 @@ class PieceClassifier(private val bank: TemplateBank) {
         const val TEMPLATE_SIZE = 16
         private const val MIN_INK_RATIO = 0.035f
         private const val MIN_CORE_COVERAGE = 0.08f
-        private const val TEMPLATE_ACCEPT = 0.80f
+        // Measured on the 300-image corpus with tools/CorpusEval.java; the properties below exist so a
+        // JVM measurement can sweep them without a rebuild. Unset, they read as the tuned defaults.
+        private val TEMPLATE_ACCEPT: Float = Tuning.float("cv.templateAccept", 0.80f)
         /** Minimum NCC for a template rendered from open-source artwork to be believed. */
-        private const val SYNTHETIC_ACCEPT = 0.72f
+        private val SYNTHETIC_ACCEPT: Float = Tuning.float("cv.syntheticAccept", 0.72f)
     }
 
     fun classifyAll(
@@ -145,10 +147,13 @@ class PieceClassifier(private val bank: TemplateBank) {
         // anything, so it is called empty before the matcher runs.
         if (bank.size == 0 && SyntheticTemplates.bank.size > 0) {
             val flat = max(2.2f, boardContrast * 0.045f)
-            if (patchStd(patch) < flat) {
+            val std = patchStd(patch)
+            if (std < flat) {
+                debug(patch.square, "flat std=%.1f flat=%.1f" to arrayOf<Any>(std, flat))
                 return empty(patch.square, inkRatio = 0f, confidence = 0.9f)
             }
             val match = SyntheticTemplates.bank.classifyAny(patchVector(patch), patch.cellSizePx)
+            debug(patch.square, "ncc std=%.1f best=%.3f %s" to arrayOf<Any>(std, match?.third ?: -1f, match?.first?.name ?: "-"))
             if (match != null && match.third >= SYNTHETIC_ACCEPT) {
                 return SquareReading(
                     square = patch.square,
@@ -210,30 +215,10 @@ class PieceClassifier(private val bank: TemplateBank) {
             }
         }
 
-        // With templates for this theme, the match decides occupancy as well as the piece: a cell
-        // whose best NCC is high is that piece, and a cell whose best match is weak is empty. That is
-        // the path that measured 60/64 and 56/64 across frames; the ink test below is the fallback
-        // for a theme nobody has taught yet.
-        if (bank.size > 0) {
-            val vector = patchVector(patch)
-            val match = bank.classifyAny(vector, patch.cellSizePx)
-            if (match != null && match.third >= TEMPLATE_ACCEPT) {
-                return SquareReading(
-                    square = patch.square,
-                    occupied = true,
-                    color = match.second,
-                    type = match.first,
-                    confidence = match.third.coerceAtMost(0.97f),
-                    needsReview = match.third < 0.90f,
-                    inkRatio = 0f,
-                )
-            }
-        }
-
         val mask = BooleanArray(size * size)
         var inkCount = 0
         var area = 0
-        val threshold = max(9f, boardContrast * 0.16f)
+        val threshold = max(Tuning.float("cv.inkFloor", 9f), boardContrast * Tuning.float("cv.inkRel", 0.16f))
         for (y in 2 until size - 2) {
             for (x in 2 until size - 2) {
                 area++
@@ -245,6 +230,7 @@ class PieceClassifier(private val bank: TemplateBank) {
         }
         val inkRatio = if (area > 0) inkCount.toFloat() / area.toFloat() else 0f
         if (inkRatio < MIN_INK_RATIO || inkRatio > 0.90f) {
+            debug(patch.square, "lowink ink=%.3f thr=%.1f" to arrayOf<Any>(inkRatio, threshold))
             return empty(patch.square, inkRatio = 0f, confidence = 0.9f)
         }
         val component = largestComponent(mask, size)
@@ -289,6 +275,11 @@ class PieceClassifier(private val bank: TemplateBank) {
             needsReview = needsReview,
             inkRatio = inkRatio,
         )
+    }
+
+    private fun debug(square: Int, what: Pair<String, Array<Any>>) {
+        if (!Tuning.flag("cv.debug")) return
+        System.err.println("DBG sq=" + square + " " + String.format(what.first, *what.second))
     }
 
     private fun empty(square: Int, inkRatio: Float, confidence: Float) = SquareReading(
@@ -456,4 +447,12 @@ class PieceClassifier(private val bank: TemplateBank) {
         if (component.area < 10) return null
         return normalize(component, patch, size)
     }
+}
+
+/** Optional overrides for the classifier's tuned constants, read from system properties on the JVM. */
+internal object Tuning {
+    fun float(key: String, fallback: Float): Float =
+        System.getProperty(key)?.toFloatOrNull() ?: fallback
+
+    fun flag(key: String): Boolean = System.getProperty(key) == "1"
 }

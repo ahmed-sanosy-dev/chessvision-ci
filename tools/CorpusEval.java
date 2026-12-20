@@ -104,6 +104,19 @@ public class CorpusEval {
             }
             System.out.printf("%-45s %2d/64 correct  %2d wrong  rot=%d %4d ms  %s%n",
                 row.file(), correct, 64 - correct, r.getRotation(), ms, r.getLegal() ? "" : "ILLEGAL");
+            if (args.length > 3 && args[3].equals("detail") && frames <= 12) {
+                StringBuilder sb = new StringBuilder("   ");
+                for (int i = 0; i < 64; i++) {
+                    Piece got = r.getBoard().getSquares().get(i);
+                    Piece want = expected.getSquares().get(i);
+                    if (!Objects.equals(got, want)) {
+                        sb.append(String.format("%d:%s>%s ", i,
+                            want == null ? "." : want.getColor().name().charAt(0) + "" + want.getType().name().charAt(0),
+                            got == null ? "." : got.getColor().name().charAt(0) + "" + got.getType().name().charAt(0)));
+                    }
+                }
+                System.out.println(sb);
+            }
         }
 
         System.out.println();

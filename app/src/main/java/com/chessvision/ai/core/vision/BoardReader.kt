@@ -52,6 +52,13 @@ object BoardReader {
         // runs from its own 10% mark to its 90% mark.
         val span = 1f / 8f
         val usable = span * (1f - 2f * inset)
+        // One patch pixel covers this many image pixels. When that is more than one, each patch
+        // pixel is the mean of its whole footprint instead of a single bilinear tap: on a big board
+        // (130 px cells, ~4 px per patch pixel) point sampling steps over the piece outline and the
+        // patch ends up as aliased noise, which made large captures read worse than small ones.
+        val sat = IntegralImage.of(image)
+        val footprint = usable * quad.sideEstimate / PieceClassifier.PATCH
+        val box = footprint.toInt()
         for (row in 0..7) {
             for (col in 0..7) {
                 val luma = FloatArray(PieceClassifier.PATCH * PieceClassifier.PATCH)
@@ -60,7 +67,14 @@ object BoardReader {
                         val u = col * span + span * inset + usable * (px + 0.5f) / PieceClassifier.PATCH
                         val v = row * span + span * inset + usable * (py + 0.5f) / PieceClassifier.PATCH
                         val (ix, iy) = sampler.point(u, v)
-                        luma[py * PieceClassifier.PATCH + px] = image.atFloat(ix, iy)
+                        luma[py * PieceClassifier.PATCH + px] = if (box >= 2) {
+                            // Keep the whole footprint inside the image; the box mean has no edge padding.
+                            val x0 = (ix.toInt() - box / 2).coerceIn(0, image.width - box)
+                            val y0 = (iy.toInt() - box / 2).coerceIn(0, image.height - box)
+                            sat.mean(x0, y0, x0 + box, y0 + box)
+                        } else {
+                            image.atFloat(ix, iy)
+                        }
                     }
                 }
                 // Grid (col,row) with White at the bottom maps to board square (col, 7-row).

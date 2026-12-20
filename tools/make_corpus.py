@@ -33,7 +33,7 @@ POSITIONS = {
     "end": "8/5pk1/6p1/8/3K4/5P2/6P1/8 w - - 0 1",
     "promo": "4k3/PPPPPPPP/8/8/8/8/pppppppp/4K3 w - - 0 1",
 }
-SIZES = [34, 44, 58, 76]
+SIZES = [34, 44, 58, 76, 130]
 
 
 def ensure_pieces(cache="/tmp/sets"):
@@ -51,7 +51,7 @@ def ensure_pieces(cache="/tmp/sets"):
                 if r.returncode != 0:
                     print("missing", s, c + p, file=sys.stderr)
                     continue
-                subprocess.run(["magick", svg, "-background", "none", "-resize", "160x160",
+                subprocess.run(["magick", "-background", "none", svg, "-resize", "160x160",
                                 "-depth", "8", f"PNG32:{out}"], check=True)
 
 
