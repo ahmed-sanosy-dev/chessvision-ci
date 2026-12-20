@@ -41,7 +41,13 @@ class CaptureReadTest {
         // The emulator dims and then blanks the screen between scenarios; a blank frame reads as an
         // empty board (measured: a mid-game scenario scored 32/64 on a frame whose every cell was 22).
         shell("svc power stayon true")
+        // A capture whose every frame is mean=0 is a display that is off, not a dim screen: measured
+        // 20:30, 40 seconds of mean=0 frames and "no windows match" from dumpsys window. Keep the
+        // display awake and past the keyguard before anything is read.
+        shell("settings put system screen_off_timeout 2147483647")
         shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        shell("input keyevent 82")
         shell("pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS")
         shell("appops set com.chessvision.ai.debug SYSTEM_ALERT_WINDOW allow")
         // Put the app straight into a usable state: the first-run notice, the setup guide and the
@@ -437,6 +443,7 @@ class CaptureReadTest {
             var got: String? = null
             var previous: String? = null
             var stable = 0
+            var darkFrames = 0
             while (System.currentTimeMillis() < deadline) {
                 val luma = container.visionState.lastLuma
                 val brightness = luma?.let { img ->
@@ -446,7 +453,15 @@ class CaptureReadTest {
                 } ?: 0.0
                 if (brightness < 40.0) {
                     // A blank or dimmed screen is not a board: keep waiting instead of scoring it.
+                    darkFrames++
                     android.util.Log.i("CVTEST", "frame too dark (mean=%.0f), waiting".format(brightness))
+                    if (darkFrames % 8 == 0) {
+                        // The emulator falls back to a black display after a while with no window;
+                        // waking it is the difference between a black frame and a board.
+                        shell("input keyevent KEYCODE_WAKEUP")
+                        shell("wm dismiss-keyguard")
+                        android.util.Log.i("CVTEST", "re-woke the display after $darkFrames dark frames")
+                    }
                     Thread.sleep(700)
                     continue
                 }
