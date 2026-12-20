@@ -168,6 +168,35 @@ class CaptureReadTest {
         }
     }
 
+    /**
+     * Prints a small greyscale copy of the analysis image as base64 in the log.
+     *
+     * The emulator's files are not reachable from CI, so the only way to look at what the app
+     * actually read is to carry the picture out in the log. Six-to-one downscaling keeps it small
+     * enough for logcat while leaving the board, its squares and its pieces recognisable.
+     */
+    private fun dumpAnalysisFrame(tag: String) {
+        runCatching {
+            val luma = (context as ChessVisionApp).container.visionState.lastLuma ?: return
+            val factor = 6
+            val w = luma.width / factor
+            val h = luma.height / factor
+            val small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(w * h) { i ->
+                val v = luma.at((i % w) * factor, (i / w) * factor)
+                android.graphics.Color.rgb(v, v, v)
+            }
+            small.setPixels(pixels, 0, w, 0, 0, w, h)
+            val bytes = java.io.ByteArrayOutputStream()
+            small.compress(android.graphics.Bitmap.CompressFormat.PNG, 60, bytes)
+            val b64 = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+            android.util.Log.i("CVTEST", "FRAME $tag ${w}x$h len=${b64.length}")
+            b64.chunked(2000).forEachIndexed { i, chunk ->
+                android.util.Log.i("CVTEST", "FRAME $tag part=$i b64=$chunk")
+            }
+        }
+    }
+
     /** Saves the exact frame the app recognised, so a wrong read can be seen, not guessed. */
     private fun saveCapturedFrame(tag: String) {
         runCatching {
@@ -334,6 +363,7 @@ class CaptureReadTest {
             }
             inspectAnalysisImage(if (fen == startFen) "start" else "mid")
             logCellGrid(if (fen == startFen) "start" else "mid")
+            dumpAnalysisFrame(if (fen == startFen) "start" else "mid")
             saveCapturedFrame(if (fen == startFen) "start" else "mid")
             val expected = fen.substringBefore(' ')
             val actual = got?.substringBefore(' ')
