@@ -80,6 +80,10 @@ jobs:
             adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
             sleep 8
             timeout 30 adb exec-out screencap -p > artifacts/screen-1-home.png || true
+            # Leave nothing running: a capture session left over from this launch holds a virtual display
+            # that is already dead, and the test's own projection then reads black frames.
+            adb shell am force-stop com.chessvision.ai.debug || true
+            sleep 2
             set +e
             timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
             TEST_EXIT=$?
