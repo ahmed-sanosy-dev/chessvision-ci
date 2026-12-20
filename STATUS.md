@@ -1197,3 +1197,33 @@ the trap this project keeps hitting.
 
 With the built-in synthetic bank instead of the learned one, the same series gives **1** legal FEN
 (`frame_0001`, which is the learning shortcut returning the start position by construction).
+
+## 20 December - ground truth from the frames themselves, and what it says
+
+The match recording does not show a move list: the last frame shows one line, `51. Qg7# 1-0`, above the
+Restart/Exit buttons. So the PGN cannot be read off the screen, and ground truth has to come from the
+boards. Four frames were labelled square by square from 700 px crops:
+
+| frame | ground truth |
+|---|---|
+| 0010 | `rnb1kbnr/pp1ppppp/8/2p5/3Pq3/1PP5/P2B1PPP/RN1QKBNR` |
+| 0060 | `3rkb1r/pB2pppp/4q3/8/1n1P2P1/1PN1BN2/P4P2/R2QK2R` |
+| 0110 | `5b1R/8/4k1p1/1P1Np1p1/4p1P1/8/3K4/8` |
+| 0162 | `7k/8/5KQ1/8/6P1/8/8/8` |
+
+Read with the bank learned from this theme's own start screenshot (12 templates), each frame on its own:
+
+| frame | result |
+|---|---|
+| 0010 | refused, White has 0 kings |
+| 0060 | refused, check but wrong side to move |
+| 0110 | refused, White has 2 kings |
+| 0162 | **63/64**, the only wrong square is the white queen on g6 read as a black queen |
+
+So on the sample: 1 of 4 frames reads at all, and that one has a colour error. The dominant failures are
+king-versus-queen (2 kings / 0 kings), which is the same confusion class as rook-versus-queen.
+
+A chess-rule repair - exactly one king per side, demoting the lower-confidence king to a queen and
+promoting a queen when a side has no king - was implemented and measured on the same four frames: no frame
+changed from refused to read (0010 became "17 pieces", 0110 became "0 kings"). Reverted, because it moved
+which error surfaced without making a single frame readable.
