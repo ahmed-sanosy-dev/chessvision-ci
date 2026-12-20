@@ -607,3 +607,17 @@ Measured on the user's own screenshot, one classifier, two frames:
 
 Both exact. Frame 2 is the same screenshot with a pawn moved by hand, which is the closest thing to a
 mid-game frame available without the phone.
+
+## 2026-12-20 12:12 - a real app's screenshot is now an instrumented test
+
+`RealAppReadTest` runs the shipping detector and reader on a screenshot of a real chess app on a
+phone (bundled in `app/src/androidTest/assets`, 576x1280, its own artwork, its own colours, its own
+coordinates drawn inside the edge squares). Nothing in that image was drawn by this project.
+
+    detector:  quad 92.7,97.3 side 391.8 score 0.72   (found by the shipping detector)
+    frame 1:   rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR   legal   learned 32 templates
+    frame 2:   rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR  legal   (e2-e4 played on that screen)
+
+The initial-position rule is exact on the back ranks (all eight, not seven) and only tolerates
+occupied cells in the edge columns of the middle ranks, where apps draw coordinates. A looser rule
+read a position with one pawn moved as the initial position, which the second frame caught.
