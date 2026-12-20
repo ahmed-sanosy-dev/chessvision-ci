@@ -462,6 +462,39 @@ class CaptureReadTest {
                 }
                 Thread.sleep(700)
             }
+            if (got == null) {
+                // The emulator sometimes hands the app frames but never a board in the first window
+                // (measured: one run read 6/6 scenarios, the next run with the same code read nothing
+                // for the first scenario and reported got=null). Reopen the board and look once more
+                // before calling the scenario a failure.
+                android.util.Log.i("CVTEST", "no read in the first window; reopening the board and retrying once")
+                bringAppToFront()
+                tapAny("Stop capture")
+                Thread.sleep(1500)
+                if (startChessVisionAndCapture()) {
+                    openBoardLab(fen, set, cell)
+                    val retryDeadline = System.currentTimeMillis() + 30_000
+                    while (System.currentTimeMillis() < retryDeadline) {
+                        val luma = container.visionState.lastLuma
+                        val brightness = luma?.let { img ->
+                            var sum = 0.0
+                            for (v in img.data) sum += v
+                            sum / img.data.size
+                        } ?: 0.0
+                        if (brightness < 40.0) {
+                            Thread.sleep(700)
+                            continue
+                        }
+                        val result = container.visionState.recognition.value
+                        if (result != null) {
+                            got = result.board.fen
+                            break
+                        }
+                        Thread.sleep(700)
+                    }
+                }
+                android.util.Log.i("CVTEST", "retry got=$got")
+            }
             android.util.Log.i("CVTEST", "settled stable=$stable got=$got")
             inspectAnalysisImage(if (fen == startFen) "start" else "mid")
             logCellGrid(if (fen == startFen) "start" else "mid")
