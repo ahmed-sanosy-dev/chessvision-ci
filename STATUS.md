@@ -903,3 +903,31 @@ Default is now `cv.snapCorners=2`. A 6 px and a 12 px corner error now read exac
 correctly placed quad, which is the tolerance the report asked for (±8 % of a cell in position).
 Remaining: `v2_100` is 62/64 (rook/queen on h4 and h1), and the two refused frames are the classifier
 item, not the corners.
+
+## 20 December - classifier: move-indicator dots are not pieces (measured gain)
+
+Found by printing the refused board instead of only its reason (`-Dcv.debugBoard=1`, now in the tree).
+`v2_130`'s refusal was not a shape problem: six **empty** squares - h6, g5, f4, a3, e3, d2 - were read as
+five queens and a king. The wooden board draws a move-indicator dot on those squares.
+
+What the measurements said: the dots' patches have a standard deviation of **6.6**, while real pieces on
+the same board measure **27 to 58**. Normalised correlation throws amplitude away, so a dot matched a
+queen template at 0.76-0.78 and passed the accept. A blob-size test was tried first and changed nothing -
+the dots are not small enough to separate by geometry. The fix is an amplitude gate before matching:
+a cell whose patch std is below 18 % of the board's square-to-square contrast is empty.
+
+| frame | before | after |
+|---|---|---|
+| `v2_130` | 57/64, refused (Black has 2 kings) | **63/64**, legal FEN published |
+| `v2_100` | 62/64, legal | 62/64, legal (unchanged) |
+| `v2_40` | 63/64 pre-gate, refused (9 white pawns) | 63/64 pre-gate, refused (unchanged) |
+| `real_app_start` / `real_app_e4` | exact | exact (unchanged) |
+
+Legal-FEN rate on the user's three frames: **1 of 3 -> 2 of 3**. Squares correct across the three:
+188 of 192.
+
+What is left, and it is now only two error classes:
+- **rook read as queen**: h4 and h1 on `v2_100`, h1 on `v2_130`. This is the one that needs a different
+  classifier, not a threshold.
+- **pawn colour**: e6 on `v2_40`, a black pawn read as white. That single square is what keeps `v2_40`
+  refused.
