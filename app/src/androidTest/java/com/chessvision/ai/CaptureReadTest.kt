@@ -124,6 +124,50 @@ class CaptureReadTest {
         }
     }
 
+
+    /**
+     * Logs, for each of the 64 cells, the brightness of its centre and what the app read there.
+     *
+     * With a correct grid the means alternate light/dark in a checkerboard and each cell's piece
+     * matches the picture. A grid that is one cell off shows up as a piece read on a cell whose
+     * brightness belongs to its neighbour, which no amount of classifier tuning can fix.
+     */
+    private fun logCellGrid(tag: String) {
+        runCatching {
+            val container = (context as ChessVisionApp).container
+            val result = container.visionState.recognition.value ?: run {
+                android.util.Log.i("CVTEST", "CELLGRID $tag: no recognition result")
+                return
+            }
+            val luma = container.visionState.lastLuma ?: return
+            val quad = result.quad
+            val readBySquare = result.readings.associateBy { it.square }
+            val cells = ArrayList<String>(64)
+            for (row in 0..7) {
+                for (col in 0..7) {
+                    val u = (col + 0.5f) / 8f
+                    val v = (row + 0.5f) / 8f
+                    val x = quad.x0 + (quad.x1 - quad.x0) * u + (quad.x3 - quad.x0) * v
+                    val y = quad.y0 + (quad.y1 - quad.y0) * u + (quad.y3 - quad.y0) * v
+                    val mean = luma.boxMean((x - 8).toInt(), (y - 8).toInt(), (x + 8).toInt(), (y + 8).toInt())
+                    val reading = readBySquare[row * 8 + col]
+                    val got = if (reading == null || !reading.occupied) "." else
+                        "${reading.color?.name?.first()}${reading.type?.name?.first()}"
+                    cells.add("%d:%.0f/%s".format(row * 8 + col, mean, got))
+                }
+            }
+            cells.chunked(16).forEachIndexed { i, chunk ->
+                android.util.Log.i("CVTEST", "CELLGRID $tag part=$i " + chunk.joinToString(" "))
+            }
+            android.util.Log.i(
+                "CVTEST",
+                "CELLGRID $tag quad=${quad.x0},${quad.y0},${quad.x1},${quad.y1},${quad.x2},${quad.y2},${quad.x3},${quad.y3} " +
+                    "light=%.0f dark=%.0f rotation=${result.rotation} gridOk=${result.gridOk}"
+                        .format(result.lightMean, result.darkMean)
+            )
+        }
+    }
+
     /** Saves the exact frame the app recognised, so a wrong read can be seen, not guessed. */
     private fun saveCapturedFrame(tag: String) {
         runCatching {
@@ -289,6 +333,7 @@ class CaptureReadTest {
                 Thread.sleep(1000)
             }
             inspectAnalysisImage(if (fen == startFen) "start" else "mid")
+            logCellGrid(if (fen == startFen) "start" else "mid")
             saveCapturedFrame(if (fen == startFen) "start" else "mid")
             val expected = fen.substringBefore(' ')
             val actual = got?.substringBefore(' ')
