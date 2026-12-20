@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -159,9 +160,23 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 val fenLoadedLabel = stringResource(R.string.label_fen_loaded)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (vm.loadFen(fenText)) vm.setMessage(fenLoadedLabel) }) { Text(stringResource(R.string.load_fen)) }
-                    OutlinedButton(onClick = { fenText = board.fen }) { Text(stringResource(R.string.use_current)) }
-                    OutlinedButton(onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen }) { Text(stringResource(R.string.reset)) }
+                    // Equal widths and no forced single line: the Arabic labels are longer than the English
+                    // ones and were being clipped to "Reset"/"Save" letter by letter (report U-6).
+                    OutlinedButton(
+                        onClick = { if (vm.loadFen(fenText)) vm.setMessage(fenLoadedLabel) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    ) { Text(stringResource(R.string.load_fen), maxLines = 1, softWrap = false) }
+                    OutlinedButton(
+                        onClick = { fenText = board.fen },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    ) { Text(stringResource(R.string.use_current), maxLines = 1, softWrap = false) }
+                    OutlinedButton(
+                        onClick = { vm.resetReviewToStart(); fenText = vm.reviewBoard.value.fen },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    ) { Text(stringResource(R.string.reset), maxLines = 1, softWrap = false) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
