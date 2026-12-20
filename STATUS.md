@@ -1089,3 +1089,31 @@ Two attempts to make the learned templates transfer better were measured and rev
 
 The detector finds the board on themes 2 and 3 and reports `no board` on theme 1 (and on the video's own
 start frame), which is why theme 1 needs hand-placed corners.
+
+## 20 December - temporal continuity (P0-5 / R-6), measured
+
+`BoardReader.readInternal` now uses the previous position in three steps:
+1. a board reachable from the previous position by one legal move is published as it is;
+2. otherwise the cells read with less than 0.90 confidence inherit the previous position's pieces, and the
+   repaired board is checked again;
+3. if that is still not reachable, the previous position stands and the frame is reported as
+   `no legal move from the previous position explains this frame` instead of being published.
+
+Measured, JVM harness (`ChainRead`):
+
+| case | result |
+|---|---|
+| fixtures: `real_app_start` -> `real_app_e4` (a real e2e4) | accepted, both exact |
+| `v2_40` with its own true position as previous | **64/64** |
+| `v2_130` with its own true position as previous | **64/64** (h1 rook fixed by inheritance) |
+| `v2_100` with its own true position as previous | still refused (repair does not reach a legal move) |
+| `v2_40` -> `v2_100` as a chain | refused: not one legal move apart |
+
+Two versions were measured before this one: inheriting on every uncertain cell unconditionally broke
+`real_app_e4` (a real move has a low-confidence cell), so the repair only runs when the frame is not
+already reachable.
+
+**The three measurement frames are not a sequence.** `v2_40` is a grey board, `v2_100` a brown board and
+`v2_130` a wood board, and the positions are many moves apart, so a `v2_40 -> v2_100 -> v2_130` chain
+cannot be a legal game and the parent's requested chain measurement cannot be run on them. A sequential
+capture from one game is needed: several frames a few seconds apart, same theme, same board.
