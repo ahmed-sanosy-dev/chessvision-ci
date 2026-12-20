@@ -202,9 +202,13 @@ class CaptureReadTest {
             // Put the board back in front: this is what the app is for.
             openBoardLab(fen, set, cell)
             runCatching {
-                val focus = instrumentation.uiAutomation.executeShellCommand(
+                val pfd = instrumentation.uiAutomation.executeShellCommand(
                     "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"
-                ).use { it.readBytes().decodeToString().trim() }
+                )
+                val focus = java.io.FileInputStream(pfd.fileDescriptor).use {
+                    it.readBytes().decodeToString().trim()
+                }
+                pfd.close()
                 android.util.Log.i("CVTEST", "focus=$focus")
             }
             val preview0 = (context as ChessVisionApp).container.visionState.previewFlow.value
