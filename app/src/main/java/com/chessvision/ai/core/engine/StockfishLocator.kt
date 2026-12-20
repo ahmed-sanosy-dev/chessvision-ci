@@ -13,10 +13,12 @@ import java.io.File
 object StockfishLocator {
 
     fun locate(context: Context): File? {
-        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-        val candidates = listOf(
-            File(nativeDir, "libstockfish.so"),
-            File(nativeDir, "libstockfish_exec.so"),
+        // nativeLibraryDir is null when there is no native library directory at all (the JVM test
+        // runner is one such environment), and File(null) is a NullPointerException.
+        val nativeDir = context.applicationInfo.nativeLibraryDir?.let { File(it) }
+        val candidates = listOfNotNull(
+            nativeDir?.let { File(it, "libstockfish.so") },
+            nativeDir?.let { File(it, "libstockfish_exec.so") },
             File(context.filesDir, "stockfish"),
         )
         for (file in candidates) {
