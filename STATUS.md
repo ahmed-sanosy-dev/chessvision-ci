@@ -948,3 +948,31 @@ A per-cell colour rule will not settle this by itself: on `v2_40` the darkest pi
 the two sides cleanly (black 41-52, white 72-103) but that is an absolute brightness, and the dark
 outline of a white piece makes any bg-relative rule ambiguous. The colour decision belongs to the same
 new classifier as the rook/queen problem.
+
+## Next run: the classifier, with its acceptance criteria fixed in advance
+
+Everything left on the user's three frames is two confusions, and neither yields to a threshold on the
+current features (measured: patch NCC, binary ink mask, edge-row profile, median colour signature - all
+recorded above as tried and rejected).
+
+1. **Rook read as queen**: `v2_100` h4 and h1, `v2_130` h1. The black rook at h4 scores 0.861 against
+   the queen template.
+2. **Black pawn on a light square read as white**: `v2_40` e6 (ink signature 155.9, split at 140.9).
+
+Planned approach, to be measured against `testdata/user_frames.md`:
+
+- Isolate the piece by its **outline** rather than by one square colour: the pieces are grey stone with a
+  dark outline, which is why a single-colour mask was unstable. Fill the outline to get a silhouette.
+- Normalise the silhouette to its bounding box and describe it with a shape descriptor (row-width
+  profile, run counts in the top band, symmetry, and the ball-on-top that separates a queen from a rook).
+- **Learn descriptors from the verified start position**, the same gate the patch bank uses today; never
+  from an unknown frame.
+- Keep patch NCC as a second opinion and decide by agreement/confidence, not by one matcher.
+- Colour is decided on the piece's own body after isolation, not from a mean over all ink pixels.
+
+Acceptance, before anything is reported as improved:
+- `v2_40`, `v2_100`, `v2_130` at 64/64 (today 63, 62, 63) and 3 of 3 legal FENs (today 2 of 3).
+- No regression on `real_app_start` / `real_app_e4` (exact today) and on the held-out perturbations
+  (shift 2/4/6 px, scale +2/+4 %).
+- At least two further piece sets/themes read correctly, which do not exist in the tree yet and must be
+  produced before the claim is made.
