@@ -88,8 +88,7 @@ jobs:
             # one and a failing command ends the whole step - which is why runs that failed had no
             # screenshot, no recording and no target-app.txt. Capture the failure instead and fail at the
             # end, after the evidence is on disk.
-            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest \
-                > artifacts/test-output.txt 2>&1 || echo failed > artifacts/tests-failed.txt
+            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest > artifacts/test-output.txt 2>&1 || echo failed > artifacts/tests-failed.txt
             timeout 30 adb exec-out screencap -p > artifacts/screen-2-after-tests.png || true
             # Record only after the tests: while screenrecord runs, MediaProjection hands the app black
             # frames (measured: 122 and then 65 "frame too dark (mean=0)" lines with every scenario at
