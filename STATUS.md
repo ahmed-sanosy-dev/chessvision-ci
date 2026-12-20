@@ -1460,3 +1460,17 @@ Measured twice: runs that recorded the screen during the instrumented tests logg
 device produced a correct picture and the resumed activity was `com.chessvision.boardlab`. Recording now runs
 only after the tests. This is a property of the emulator's display pipeline, not of the reader: the same
 reader read the same board on the same emulator in runs without screenrecord.
+
+## The CI was throwing its evidence away
+
+Every line of the emulator-runner `script:` runs in its own shell, so `set +e` does not reach the next line
+and the first failing command ends the step. Instrumented tests have been failing since the Arabic UI landed,
+which means the screenshot, the recording, the `target-app.txt` attempt and the evidence pull never ran: the
+artifacts contained test reports and nothing else. The test command now writes its output to a file and marks
+`artifacts/tests-failed.txt`, the evidence steps always run, and the step fails at the end.
+
+## Reading a real frame without MediaProjection
+
+`ImportReadTest` decodes a real screen frame with BitmapFactory, exactly as the import path does, and runs the
+shipping reader on it on the emulator. That measures the reader, the classifier and the board maths on a real
+Android system even while the projection is unusable.
