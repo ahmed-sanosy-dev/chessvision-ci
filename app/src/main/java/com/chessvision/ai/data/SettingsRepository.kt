@@ -21,7 +21,14 @@ data class AppSettings(
     val analyzeDelayMs: Long = 1500,
     val overlayEnabled: Boolean = true,
     val showBestMove: Boolean = true,
-    val captureFps: Int = 1,
+    /**
+     * Frames per second taken from the projection.
+     *
+     * One frame a second was the default, and with a change tracker that wants the same reading twice and
+     * an engine that needs half a second, the arrow landed three seconds or more after the move (report
+     * R-1). Four a second keeps the delay near half a second without asking the reader to work flat out.
+     */
+    val captureFps: Int = 4,
     val reviewModeAcknowledged: Boolean = false,
     /** Off by default: analysis is the point of the app, and the first-run notice says so. */
     val liveGuardEnabled: Boolean = false,
@@ -48,7 +55,7 @@ class SettingsRepository(context: Context) {
         analyzeDelayMs = prefs.getLong("analyzeDelayMs", 1500),
         overlayEnabled = prefs.getBoolean("overlayEnabled", true),
         showBestMove = prefs.getBoolean("showBestMove", true),
-        captureFps = prefs.getInt("captureFps", 1),
+        captureFps = prefs.getInt("captureFps", 4),
         reviewModeAcknowledged = prefs.getBoolean("reviewModeAcknowledged", false),
         liveGuardEnabled = prefs.getBoolean("liveGuardEnabled", false),
         confidenceThreshold = prefs.getFloat("confidenceThreshold", 0.60f),
