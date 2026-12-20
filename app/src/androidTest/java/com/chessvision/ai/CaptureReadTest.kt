@@ -32,6 +32,9 @@ class CaptureReadTest {
     private val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     private val midFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
 
+    /** 1.e4 e5 2.Nf3 Nc6: a training game in progress, three moves in. */
+    private val gameFen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 4 3"
+
     @Before
     fun prepare() {
         device = UiDevice.getInstance(instrumentation)
@@ -357,9 +360,12 @@ class CaptureReadTest {
 
     @Test
     fun readsTheBoardItIsPointedAt() {
+        // A training game, frame by frame: the initial position, then two positions from a real
+        // opening. The reader has to follow the board as it changes, not just recognise one board.
         val scenarios = listOf(
             Triple(startFen, "cb", 60),
             Triple(midFen, "cb", 60),
+            Triple(gameFen, "cb", 60),
         )
         val report = StringBuilder()
         var bestCorrect = 0
