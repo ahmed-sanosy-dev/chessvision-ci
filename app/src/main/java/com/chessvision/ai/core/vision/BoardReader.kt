@@ -367,9 +367,13 @@ object BoardReader {
         //  1. a board reachable from the previous position by one legal move is published as it is;
         //  2. otherwise the cells the reader was not sure about inherit the previous position's pieces,
         //     and the repaired board is checked again;
-        //  3. if that still is not reachable, the previous position stands and the frame is reported as
-        //     unexplained rather than published.
+        //  3. if that still is not reachable the read is published and flagged as unconfirmed. Refusing
+        //     was measured on the user's 163-frame match: it turned 93 readable frames into 3, because one
+        //     wrong square makes a position unreachable and the previous position then stays stale for
+        //     every frame after it. The report asks for an unexplained board to be flagged (R-6), not
+        //     dropped.
         var continued = bestBoard
+        var continuityOk = true
         if (previous != null) {
             fun reachable(board: Board): Boolean =
                 board.placementFen() == previous.placementFen() ||
@@ -385,8 +389,11 @@ object BoardReader {
                     if (repaired.pieceAt(square) == before) continue
                     repaired = repaired.withPiece(square, before)
                 }
-                continued = if (reachable(repaired)) repaired
-                else return null to "no legal move from the previous position explains this frame; keeping the previous position"
+                if (reachable(repaired)) {
+                    continued = repaired
+                } else {
+                    continuityOk = false
+                }
             }
         }
         val withTurn = continued.copy(sideToMove = PositionValidator.inferSideToMove(continued))
@@ -407,7 +414,8 @@ object BoardReader {
             gridReason = aligned.reason,
             gridGapCv = aligned.gapCv,
             gridSquareness = aligned.squareness,
-        ) to aligned.reason
+        ) to if (continuityOk) aligned.reason
+             else "unconfirmed: not one legal move from the previous position"
     }
 
     private fun backRankPawns(board: Board): Int {

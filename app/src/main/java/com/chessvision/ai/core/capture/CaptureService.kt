@@ -13,6 +13,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
 import android.media.ImageReader
+import com.chessvision.ai.core.vision.Tuning
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -240,11 +241,34 @@ class CaptureService : Service() {
         }
     }
 
+    /**
+     * A frame captured with the arrow layer hidden.
+     *
+     * Frames already queued in the reader were captured while the layer was still drawn, so they are
+     * discarded and the call waits - bounded - for one that arrives after the layer is hidden. The layer
+     * is shown again as soon as that frame is in hand, not after a fixed delay.
+     */
+    private fun acquireCleanFrame(reader: ImageReader): Image? {
+        val overlay = overlay
+        if (overlay == null || Tuning.float("cv.overlayHide", 1f) <= 0f) return reader.acquireLatestImage()
+        overlay.setHiddenForCapture(true)
+        reader.acquireLatestImage()?.close()
+        var fresh: Image? = null
+        val deadline = android.os.SystemClock.elapsedRealtime() + 150
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            fresh = reader.acquireLatestImage()
+            if (fresh != null) break
+            try { Thread.sleep(6) } catch (_: InterruptedException) { break }
+        }
+        overlay.setHiddenForCapture(false)
+        return fresh ?: reader.acquireLatestImage()
+    }
+
     private fun grabFrame() {
         val reader = imageReader ?: return
         var image: Image? = null
         try {
-            image = reader.acquireLatestImage() ?: return
+            image = acquireCleanFrame(reader) ?: return
             val ticket = vision.calibrationFrames.beginFrame(android.os.SystemClock.elapsedRealtime()) ?: return
             val luma = toLuma(image, ANALYSIS_MAX_WIDTH)
             val preview = toPreview(image, PREVIEW_MAX_WIDTH)
