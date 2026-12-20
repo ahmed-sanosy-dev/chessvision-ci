@@ -287,6 +287,39 @@ class CaptureReadTest {
         android.util.Log.i("CVTEST", "manual corners = $quad")
     }
 
+    /** The package Android says is resumed right now, or "" when it cannot be read. */
+    private fun resumedPackage(): String {
+        val pfd = runCatching {
+            instrumentation.uiAutomation.executeShellCommand(
+                "dumpsys activity activities | grep -m1 mResumedActivity"
+            )
+        }.getOrNull() ?: return ""
+        val text = runCatching {
+            java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes().decodeToString() }
+        }.getOrDefault("")
+        runCatching { pfd.close() }
+        val match = Regex("([a-zA-Z0-9_.]+)/[a-zA-Z0-9_.$]+").find(text) ?: return ""
+        return match.groupValues[1]
+    }
+
+    /**
+     * Makes sure the board app is the app on screen before anything is scored.
+     *
+     * Measured 20:51 in run 50677150367: the analysis frame the reader was given was ChessVision's own
+     * home screen, so every scenario read 0/64 and the failure looked like a reader failure. A capture of
+     * the wrong window is an environment failure and has to be named as one.
+     */
+    private fun ensureBoardLabFront(fen: String, set: String, cell: Int): Boolean {
+        repeat(3) { attempt ->
+            val resumed = resumedPackage()
+            android.util.Log.i("CVTEST", "resumed=$resumed attempt=$attempt")
+            if (resumed == "com.chessvision.boardlab") return true
+            openBoardLab(fen, set, cell)
+            Thread.sleep(1200)
+        }
+        return resumedPackage() == "com.chessvision.boardlab"
+    }
+
     private fun openBoardLab(fen: String, set: String, cellDp: Int): Boolean {
         // A fresh process every time: an activity that is already running can keep its first FEN.
         shell("am force-stop com.chessvision.boardlab")
@@ -389,6 +422,15 @@ class CaptureReadTest {
             }
             // Put the board back in front: this is what the app is for.
             openBoardLab(fen, set, cell)
+            val boardLabFront = ensureBoardLabFront(fen, set, cell)
+            if (!boardLabFront) {
+                report.append("set=$set cell=$cell environment: the board app never came to the front, " +
+                    "so nothing was scored for this scenario\n")
+                android.util.Log.i("CVTEST", "skipping scenario: board app not in front")
+                bringAppToFront()
+                tapAny("Stop capture", "إيقاف الالتقاط")
+                continue
+            }
             runCatching {
                 val pfd = instrumentation.uiAutomation.executeShellCommand(
                     "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"
