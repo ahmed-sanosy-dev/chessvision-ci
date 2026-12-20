@@ -424,3 +424,28 @@ The test now waits for two new frames after BoardLab is shown, and accepts a rea
 consecutive frames agree, logging `frames N -> M` and `settled stable=K got=...`. No vision code was
 changed for this: the classifier numbers stand, the geometry claims do not until they are re-measured
 on settled frames.
+
+## 2026-12-20 07:29 - the shift survives a settled frame, so it is the drawn board
+
+Run 50583056813 (d01aa6d) is the first with the settled-frame gate. The start scenario logged
+`frames 0 -> 2`, `settled stable=2 got=1rnbqkbn/...` and 56/64: two fresh frames, two agreeing reads,
+same one-cell shift. So the shift is not a stale read.
+
+The mid scenario logged `frames 3 -> 3`, the frame counter never advanced, and it read the start FEN
+again (46/64). The capture service stops producing frames between scenarios, so every mid-position
+number reported so far is the start position scored against a mid FEN and means nothing.
+
+The frame carried out of run 50580688440 shows why a settled frame can still be shifted: the top rank
+sits one cell right of the rank under it (first dark pixel x~180 in the 1080 px frame for the back
+rank, x~70 for the pawn rank). Both ranks come from one drawing loop, so that can only be a view
+that was only partly repainted - the rows drawn before the layout settled kept the old position.
+
+Two harness fixes, no vision change:
+
+1. BoardLab repaints the whole board eight times over the first 1.2 s after launch, so a grab cannot
+   catch a half-redrawn board.
+2. The test detects a stalled capture between scenarios (counter not advancing) and restarts the
+   capture session through the app's own UI before reading, instead of scoring the old frame.
+
+If the next run reads the start position correctly, the one-cell shift was the helper app all along
+and the classifier numbers from the corpus are the only real reader measurement we have.

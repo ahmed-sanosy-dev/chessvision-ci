@@ -356,12 +356,34 @@ class CaptureReadTest {
             // the last recognition, so a read taken too early describes the previous position or a
             // frame the screen was still drawing - which is exactly how a start board got compared
             // against a mid-game FEN, and how a half-drawn frame produced a shifted rank.
-            val framesAtStart = container.visionState.capture.value.framesProcessed
-            val freshBy = System.currentTimeMillis() + 15_000
+            var framesAtStart = container.visionState.capture.value.framesProcessed
+            var freshBy = System.currentTimeMillis() + 15_000
             while (container.visionState.capture.value.framesProcessed < framesAtStart + 2 &&
                 System.currentTimeMillis() < freshBy
             ) {
                 Thread.sleep(250)
+            }
+            if (container.visionState.capture.value.framesProcessed < framesAtStart + 2) {
+                // The service stopped producing frames between scenarios (measured: 3 -> 3), so a
+                // read here would be the previous position again. Restart capture and wait once.
+                android.util.Log.i("CVTEST", "capture stalled at $framesAtStart, restarting")
+                bringAppToFront()
+                val stallDeadline = System.currentTimeMillis() + 15_000
+                while (System.currentTimeMillis() < stallDeadline &&
+                    container.visionState.capture.value.active
+                ) {
+                    tapAny("Stop capture")
+                    Thread.sleep(500)
+                }
+                Thread.sleep(1500)
+                startChessVisionAndCapture()
+                framesAtStart = container.visionState.capture.value.framesProcessed
+                freshBy = System.currentTimeMillis() + 20_000
+                while (container.visionState.capture.value.framesProcessed < framesAtStart + 2 &&
+                    System.currentTimeMillis() < freshBy
+                ) {
+                    Thread.sleep(250)
+                }
             }
             android.util.Log.i(
                 "CVTEST",
