@@ -186,7 +186,16 @@ class CaptureService : Service() {
             projectionThread = HandlerThread("chessvision-projection").also { it.start() }
             mediaProjection.registerCallback(projectionCallback, Handler(projectionThread!!.looper))
 
-            val metrics = resources.displayMetrics
+            // The REAL display size, not the app window's: resources.displayMetrics excludes the
+            // status and navigation bars, so a VirtualDisplay built from it mirrors the screen
+            // squashed into a shorter buffer. That is not a cosmetic issue - it stretches every
+            // square into a rectangle, which is exactly what a square-grid reader cannot cope with.
+            // Measured on the emulator: displayMetrics 1080x2209 against a 1080x2400 screen.
+            val realMetrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
+                .defaultDisplay.getRealMetrics(realMetrics)
+            val metrics = realMetrics
             frameWidth = metrics.widthPixels
             frameHeight = metrics.heightPixels
             val density = metrics.densityDpi
