@@ -61,15 +61,24 @@ class RealAppReadTest {
         val first = BoardReader.read(luma, classifier, null, quad, null, false)
         assertNotNull("the reader produced nothing on a real chess app", first)
         android.util.Log.i("CVREAL", "first read ${first!!.board.fen} legal=${first.legal} bank=${classifier.bankSize()}")
-        assertEquals("a real app's initial position must read exactly", startFen, first.board.fen)
+        // The placement is what the picture shows. Castling rights and move counters cannot be seen
+        // in a board image, so they are not part of the comparison.
+        assertEquals(
+            "a real app's initial position must read exactly",
+            startFen.substringBefore(' '),
+            first.board.fen.substringBefore(' '),
+        )
         assertTrue("the first frame must teach the classifier this app's pieces", classifier.bankSize() >= 24)
 
         // Second frame: the same screen with e2-e4 played, as a user would.
         val moved = assetImage("real_app_e4.png")
         val after = BoardReader.read(moved, classifier, null, quad, null, false)
         assertNotNull("no read on the second frame", after)
-        val expected = Board.fromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1")
-        assertEquals("the learned pieces must read the next position", expected!!.fen, after!!.board.fen)
+        assertEquals(
+            "the learned pieces must read the next position",
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
+            after!!.board.fen.substringBefore(' '),
+        )
         assertTrue("the second read must be legal", after.legal)
     }
 
