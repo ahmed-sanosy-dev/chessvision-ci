@@ -61,6 +61,14 @@ jobs:
           disable-animations: true
           script: |
             set -x
+            # Every artifact this script writes lands here; without the directory the first
+            # `> artifacts/...` redirect fails and the step ends before any evidence is pulled.
+            mkdir -p artifacts
+            # The emulator's display goes black on an idle runner, and a black display captures as
+            # mean=0 frames: keep it awake and past the keyguard for the whole run.
+            adb shell settings put system screen_off_timeout 2147483647 || true
+            adb shell input keyevent KEYCODE_WAKEUP || true
+            adb shell wm dismiss-keyguard || true
             adb devices -l
             adb shell getprop ro.product.cpu.abi
             adb shell getprop sys.boot_completed
