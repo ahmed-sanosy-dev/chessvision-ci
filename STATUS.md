@@ -516,3 +516,23 @@ The mid scenario still shows the start position even after onNewIntent, so the h
 reliably switching positions. The test now force-stops BoardLab before every scenario and logs its
 status line (`boardlab status: FEN=... SET=... TAPS=... RECT=...`), which says exactly which FEN the
 helper app believes it is showing. That is the next thing to read before touching the reader again.
+
+## 2026-12-20 09:50 - found it: a stray quote in the FEN the helper app was given
+
+Run 50596246881 (d3f54b8) logged BoardLab's own status line, and it settles the whole one-cell-shift
+hunt:
+
+    boardlab status: FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR SET=cb TAPS=0 RECT=21,264,1059,1302
+    boardlab status: FEN='r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R SET=cb ...
+
+The FEN starts with a single quote. `UiAutomation.executeShellCommand` does not run the command through
+a shell, so the `'$fen'` quoting in the launch command reached BoardLab with the quote attached. Its
+first rank is therefore `'rnbqkbn`: seven pieces, the first one at file 1 - exactly the board every
+screenshot showed, and exactly what the app then read back as `1rnbqkbn`.
+
+So the reader was right every single time. Every "one-cell shift" measured since run 50574692564 was a
+quote in the helper app's launch command. With the quote removed the start position should read
+`rnbqkbnr` and the mid position should finally be the mid position (`r1bqkb1r`), which the app read as
+`1r1bqkb1` under the quote - the same one-cell shift, on a position that really was mid-game.
+
+Fixed by passing the placement alone, with no spaces and no quotes.
