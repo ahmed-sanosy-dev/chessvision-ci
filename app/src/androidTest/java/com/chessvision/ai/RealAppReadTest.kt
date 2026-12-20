@@ -3,7 +3,7 @@ package com.chessvision.ai
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.vision.BoardDetector
@@ -30,7 +30,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RealAppReadTest {
 
-    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    // Assets bundled with the test APK live on the instrumentation's context, not the app's.
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().context
     private val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
     @Before

@@ -630,3 +630,11 @@ correctly reported an empty board against a mid-game FEN.
 
 The test now keeps the screen awake (`svc power stayon true` plus a wake keyevent) and refuses to
 score a frame whose mean brightness is below 40, waiting for a real frame instead.
+
+## 2026-12-20 13:41 - three scenarios at 64/64; the real-app test looked in the wrong assets
+
+Run 50616189462 (ad5a56b): the capture test read all three positions exactly - initial, mid-game and
+1.e4 e5 2.Nf3 Nc6, 64/64 each - and the engine returned Ng5 at depth 16. The run still failed, on
+`RealAppReadTest`: `FileNotFoundException: real_app_start.png`. Assets bundled with the androidTest APK
+belong to the instrumentation's context, not the app under test's, so the test now reads them from
+`InstrumentationRegistry.getInstrumentation().context`.
