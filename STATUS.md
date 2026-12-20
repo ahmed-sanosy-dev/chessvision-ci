@@ -553,3 +553,22 @@ been reading as kings were an artefact of the same one-cell shift, not a classif
 through the capture path, then runs the bundled Stockfish binary on the FEN the reader produced and
 checks that the returned move is legal in that position, with a real depth and score. It also asserts
 the guard suspends suggestions at live-game pace and stays quiet when stepping through a review.
+
+## 2026-12-20 11:02 - both proofs are in on the emulator
+
+Run 50602597006 (91bd82e) finished **success** with three instrumented tests:
+
+    CaptureReadTest  start rnbqkbnr/...  64/64
+    CaptureReadTest  mid   r1bqkb1r/...  64/64
+    EngineRunTest    screen read = r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R
+                     binary = <apk>/lib/x86_64/libstockfish.so executable=true size=41630104
+                     bestmove=f3g5  depth=16  score=+0.08  (Ng5, legal in that position)
+    EngineRunTest    guard: suspended=true at live pace, suspended=false at review pace
+
+So the reader and the engine are both exercised for real: a real board drawn by another app, captured
+through MediaProjection, read by the shipping reader, and analysed by the bundled Stockfish binary on
+the position the reader produced. The move Stockfish returned was checked against the legal moves of
+that position.
+
+What this does NOT prove: a physical phone, a real chess app's board, or a live-game session. Those
+still need the user's device.
