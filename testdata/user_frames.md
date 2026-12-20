@@ -6,14 +6,15 @@ any code was written against them. Every number reported for these frames is com
 | frame | file | quad (x, y, side) | FEN | squares |
 |---|---|---|---|---|
 | v2_40 | `v2_40-7aee9432.png` | 51, 426, 472 | `rnbqkbnr/pppp1ppp/4p3/8/8/3P4/PPP1PPPP/RNBQKBNR` | 32 |
-| v2_100 | `v2_100-29234384.png` | 1, 382, 574 | `r1b1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR` | 30 |
+| v2_100 | `v2_100-29234384.png` | 1, 382, 574 | `rnb1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR` | 30 |
 | v2_130 | `v2_130-baabe6c5.png` | 1, 382, 574 | `r1b1k1nr/ppppqppp/2n1p3/8/1P2P2P/3P2P1/PP3P2/RNBQKBNR` | 32 |
 
 Notes on how each was read:
 
 - **v2_40** grey board, White's side at the bottom. Rank 8 complete (`rnbqkbnr`), rank 7 has a hole on e7,
   a **black** pawn on e6, a white pawn on d3, and d2 empty. 32 pieces on the board.
-- **v2_100** grey board. a8 rook, b8 knight, c8 bishop, d8 empty, e8 king, f8 empty, g8 knight, h8 rook.
+- **v2_100** grey board. a8 rook, b8 **knight**, c8 bishop, d8 empty, e8 king, f8 empty (green
+  highlight), g8 knight, h8 rook.
   Rank 7 full but for e7. Black bishop b4, black rook h4, black queen on... none: the piece on h4 is a
   **rook**, which is the cell the reader gets wrong. White bishop c1, white queen d1 (the cell the reader
   reports as empty), white rook h1 (read as a queen). 30 pieces.
