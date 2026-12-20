@@ -82,6 +82,18 @@ class BoardLabActivity : Activity() {
         }
     }
 
+    /**
+     * A second `am start` with a different FEN lands on this running instance.
+     *
+     * Without this the activity kept the first position for ever: the mid-game scenario was reading
+     * the start position and being scored against a mid-game FEN.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
     private fun countTap() {
         taps++
         updateStatus()
