@@ -67,7 +67,9 @@ jobs:
             timeout 180 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             timeout 120 adb install -r -t boardlab/build/outputs/apk/debug/boardlab-debug.apk
             adb shell pm list packages | grep chessvision
-            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest || echo "TESTS_FAILED"
+            set +e
+            timeout 1200 ./gradlew --no-daemon --max-workers=4 -Pabis=x86_64 :app:connectedDebugAndroidTest
+            TEST_EXIT=$?
             # Pull while the emulator is still running: the post-step runs after the action has
             # already stopped it, which is why earlier logcat/evidence artifacts came out empty.
             mkdir -p artifacts/evidence
@@ -77,6 +79,8 @@ jobs:
             timeout 60 adb pull /sdcard/chessvision-evidence artifacts/evidence-sd || true
             timeout 30 adb exec-out screencap -p > artifacts/final-screen.png || true
             ls -la artifacts artifacts/evidence || true
+            # Fail the step when the tests failed, after the evidence is safely on disk.
+            if [ "$TEST_EXIT" -ne 0 ]; then echo "instrumented tests failed with exit $TEST_EXIT"; exit 1; fi
 
       - name: Fallback artifact listing
         if: always()
