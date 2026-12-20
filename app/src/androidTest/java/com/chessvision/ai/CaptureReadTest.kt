@@ -281,8 +281,12 @@ class CaptureReadTest {
         // Started through the shell on purpose: the app under test cannot see another package on
         // Android 11+ (the platform logged "AppsFilter: interaction ... BLOCKED"), so a direct
         // startActivity from the instrumentation left the screen blank and every read came back empty.
+        // The placement alone, with no spaces and no quotes. executeShellCommand does not run this
+        // through a shell, so `'$fen'` reached BoardLab with the quote attached: its first rank
+        // became "'rnbqkbn", which draws seven pieces one cell in and made every read look shifted.
+        val placement = fen.substringBefore(' ')
         val cmd = "am start -n com.chessvision.boardlab/.BoardLabActivity " +
-            "--es fen '$fen' --es set '$set' --ei cellDp $cellDp " +
+            "--es fen $placement --es set $set --ei cellDp $cellDp " +
             "--ei light ${Color.rgb(240, 217, 181)} --ei dark ${Color.rgb(181, 136, 99)}"
         repeat(3) { attempt ->
             shell(cmd)
