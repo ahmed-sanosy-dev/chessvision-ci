@@ -88,18 +88,39 @@ class PieceClassifier(private val bank: TemplateBank) {
         for (reading in occupied) {
             val patch = patches[reading.square]
             val bg = squareColours?.getOrNull(reading.square) ?: patch.backgroundMean
-            var sum = 0f
-            var count = 0
             val n = patch.size
+            val mask = BooleanArray(n * n)
             for (y in 1 until n - 1) {
                 for (x in 1 until n - 1) {
-                    val v = patch.at(x, y)
-                    if (abs(v - bg) > 14f) { sum += v; count++ }
+                    if (abs(patch.at(x, y) - bg) > 14f) mask[y * n + x] = true
                 }
             }
-            // The mean, not the median: a median was measured on the same three frames and cost one
-            // square on v2_100 (white king read black) and one on v2_130 (bishop colour), without fixing
-            // the pawn on e6 that motivated it. The mean is what ships.
+            // Erode the mask by one pixel and measure the core only. The anti-aliased rim of a black
+            // piece on a light square counts as ink and pulls the mean over the white threshold: the
+            // black pawn on e6 of v2_40 measured 155.9 against a split at 140.9, which is the single
+            // square that kept that whole frame refused.
+            var sum = 0f
+            var count = 0
+            for (y in 2 until n - 2) {
+                for (x in 2 until n - 2) {
+                    if (!mask[y * n + x]) continue
+                    if (!mask[(y - 1) * n + x] || !mask[(y + 1) * n + x] ||
+                        !mask[y * n + x - 1] || !mask[y * n + x + 1] ||
+                        !mask[(y - 1) * n + x - 1] || !mask[(y - 1) * n + x + 1] ||
+                        !mask[(y + 1) * n + x - 1] || !mask[(y + 1) * n + x + 1]) continue
+                    sum += patch.at(x, y)
+                    count++
+                }
+            }
+            val totalInk = mask.count { it }
+            if (count <= 8) {
+                // Only when the erosion leaves nothing at all. A proportional fallback (core under a
+                // quarter of the ink) was measured too: it restored the bishop on v2_130's c1 but put
+                // the black pawn on v2_40's e6 back to white, and cost the frame its legal read. The
+                // erosion as it stands gives v2_40 64/64 and a legal FEN; the fallback did not.
+                sum = 0f; count = 0
+                for (i in mask.indices) if (mask[i]) { sum += patch.luma[i]; count++ }
+            }
             if (count > 8) ink[reading.square] = sum / count
         }
         val values = occupied.mapNotNull { ink[it.square].takeIf { v -> !v.isNaN() } }

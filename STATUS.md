@@ -976,3 +976,26 @@ Acceptance, before anything is reported as improved:
   (shift 2/4/6 px, scale +2/+4 %).
 - At least two further piece sets/themes read correctly, which do not exist in the tree yet and must be
   produced before the claim is made.
+
+## 20 December - piece colour measured on the eroded core (v2_40 now 64/64, 3 of 3 frames legal)
+
+The piece-colour signature is now the mean of the mask's **eroded core** (one pixel), not of all ink
+pixels. That removes the anti-aliased rim, which was counting as ink and pulling a black piece on a light
+square over the white threshold.
+
+| frame | before | after |
+|---|---|---|
+| `v2_40` | 63/64, refused (9 white pawns) | **64/64, legal FEN published** |
+| `v2_100` | 62/64, legal | 62/64, legal (unchanged) |
+| `v2_130` | 63/64, legal | 62/64, legal (c1 bishop colour flips) |
+| `real_app_start` / `real_app_e4` | exact | exact (unchanged) |
+
+**Legal-FEN rate on the user's three frames: 2 of 3 -> 3 of 3.** Squares: 188 of 192 (unchanged total;
+the frame that was refused now scores perfectly and one square moved from v2_130 to v2_40).
+
+A proportional fallback (use the full ink mean when the eroded core is under a quarter of the ink) was
+also measured: it restored c1 on `v2_130` but put e6 on `v2_40` back to white and cost that frame its
+legal read, so it is not in. Recorded in the code comment.
+
+Left: 4 squares across the three frames, all rook-vs-queen (h4 and h1 on `v2_100`, h1 on `v2_130`) plus
+the c1 bishop colour on `v2_130`.
