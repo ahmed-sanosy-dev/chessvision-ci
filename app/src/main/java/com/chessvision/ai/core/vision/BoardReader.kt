@@ -502,17 +502,42 @@ object BoardReader {
         rotation: Int,
         classifier: PieceClassifier,
         bank: TemplateBank,
-    ): Int {
-        val patches = samplePatches(image, quad)
-        val (light, dark) = assignBackgrounds(patches)
+    ): Pair<Int, Float> {
+        // Same snap and same patch size as the read path, or the templates learned here will not match the
+        // patches the reader samples.
+        val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
+        val patches = samplePatches(image, snapped)
+        // Learn every confirmed square, then read the same frame back under small shifts and scales.
+        // Catches: a broken square mapping, snap or patch size (measured: a mismatched patch grid scored
+        // 0.774 and could not read its own frame). Cannot catch: a wrong label, because a patch always
+        // matches the template learned from itself (measured: a board with a8 confirmed as a knight still
+        // scored 1.000). The gate is a consistency check, and the message to the user says so.
         var learned = 0
         for (patch in patches) {
             val square = squareFor(patch.square, rotation)
             val piece = board.pieceAt(square) ?: continue
-            val vector = classifier.patchVector(patch)
-            bank.learn(piece.type, piece.color, vector, cellSizePx = quad.sideEstimate / 8f)
+            bank.learn(piece.type, piece.color, classifier.patchVector(patch), patch.cellSizePx)
             learned++
         }
-        return learned
+        var agree = 0
+        var total = 0
+        for (patch in patches) {
+            val square = squareFor(patch.square, rotation)
+            val piece = board.pieceAt(square) ?: continue
+            total++
+            var matched = false
+            for (dx in floatArrayOf(-1f, 0f, 1f)) {
+                for (dy in floatArrayOf(-1f, 0f, 1f)) {
+                    for (scale in floatArrayOf(1.0f, 0.97f, 1.03f)) {
+                        val m = bank.classifyAny(classifier.patchVectorAt(patch, dx, dy, scale), patch.cellSizePx) ?: continue
+                        if (m.first == piece.type && m.second == piece.color && m.third >= 0.55f) { matched = true; break }
+                    }
+                    if (matched) break
+                }
+                if (matched) break
+            }
+            if (matched) agree++
+        }
+        return learned to (if (total > 0) agree.toFloat() / total else 0f)
     }
 }
