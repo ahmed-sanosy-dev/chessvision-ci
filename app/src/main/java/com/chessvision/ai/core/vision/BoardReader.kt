@@ -226,8 +226,16 @@ object BoardReader {
         val detection = if (forcedQuad != null) {
             // Order matters: snap first, then verify, then read. Verifying the raw tap first is what
             // rejected an offset quad before a snap could rescue it.
-            val snapped = if (Tuning.float("cv.snapCorners", 0f) <= 0f) forcedQuad
-            else {
+            val snapMode = Tuning.float("cv.snapCorners", 2f)
+            val snapped = if (snapMode <= 0f) forcedQuad
+            else if (snapMode >= 2f) {
+                val phase = QuadSnapper.snapPhase(image, forcedQuad)
+                if (System.getProperty("cv.debug") != null) {
+                    println("DBG snapPhase du=%.1f dv=%.1f zU=%.2f zV=%.2f ok=%s".format(
+                        phase.du, phase.dv, phase.zU, phase.zV, phase.ok))
+                }
+                phase.quad
+            } else {
                 val snap = QuadSnapper.snap(image, forcedQuad)
                 if (System.getProperty("cv.debug") != null) {
                     println("DBG snap dx=%.1f dy=%.1f scale=%.3f score=%.3f was=%.3f".format(
