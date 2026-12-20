@@ -825,3 +825,35 @@ different classifier - segment the piece by its outline (the pieces are grey sto
 so a single-colour mask is unstable), normalise to the silhouette's bounding box, and match a shape
 descriptor; learn the descriptors from the verified start position the same way the patch bank is
 learned today. That is a build-and-measure cycle of its own and is not started.
+
+## 20 December - P0-2 corner snapping, second attempt: whole-grid scoring
+
+New `QuadSnapper` searches position (±3 % of the board's width, coarse 7x7 then fine) and scale
+(0.94-1.06) and scores each candidate on the grid as a whole, not edge-to-edge: cell corner patches give
+the two square colours and how well cells alternate, and a brightness step measured across every internal
+grid line gives the phase. Measured, JVM harness, `ReadOne` on `v2_100`, `cv.snapCorners=0` vs `1`:
+
+| quad | snapping off | snapping on |
+|---|---|---|
+| 1,382,574 (exact) | legal FEN, 3 wrong cells | identical (snap keeps it) |
+| 7,388,574 (+6 px) | refused, White has 0 kings | refused, White has 0 kings (no rescue) |
+| 13,394,574 (+12 px) | refused, not a board | snaps (-11.5,-11.5) and reads a legal FEN, but 4 wrong cells on rank 1 |
+| 51,426,472 (wrong board) | refused, not a board | refused, not a board (contrast 6.7, alternating 61 %) |
+
+So: the wrong quad stays refused (required), the exact quad is untouched (no regression), and a 12 px
+error is now recoverable at the board check - but the recovered read is not correct yet, and a 6 px error
+is not recovered at all.
+
+Three scoring variants were tried and measured; the two rejected ones are recorded here so they are not
+retried:
+1. Corner-sample contrast x consistency only: saturated at 0.984 for a quad 6 px out (16 % inset keeps
+   the sample inside its own square), so it could not see the error at all.
+2. Unclamped line-energy ratio: maximised by drifting onto a flat region where the divisor was tiny
+   (scores 16-22 with square contrast 0.1-0.7).
+3. Bounded contrast x bounded ratio x consistency: the exact quad was snapped off its own grid
+   (dy -11.5) and stopped reading. Reverted.
+
+The shipping default is `cv.snapCorners=0`: the snapper is in the tree, measured, and off, because it is
+not yet better than using the saved quad as it is. Next step for this item is a scoring term that pins
+the phase (for example scoring all 8 candidate phases and requiring a single clear maximum), not another
+threshold change.

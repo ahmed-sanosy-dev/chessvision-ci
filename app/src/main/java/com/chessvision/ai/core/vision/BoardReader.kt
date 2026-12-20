@@ -224,13 +224,24 @@ object BoardReader {
         requireGrid: Boolean,
     ): Pair<RecognitionResult?, String> {
         val detection = if (forcedQuad != null) {
+            // Order matters: snap first, then verify, then read. Verifying the raw tap first is what
+            // rejected an offset quad before a snap could rescue it.
+            val snapped = if (Tuning.float("cv.snapCorners", 0f) <= 0f) forcedQuad
+            else {
+                val snap = QuadSnapper.snap(image, forcedQuad)
+                if (System.getProperty("cv.debug") != null) {
+                    println("DBG snap dx=%.1f dy=%.1f scale=%.3f score=%.3f was=%.3f".format(
+                        snap.dx, snap.dy, snap.scale, snap.score, QuadSnapper.score(image, forcedQuad)))
+                }
+                snap.quad
+            }
             // Saved corners are a rectangle, not proof of a board. Verified before use, so a moved
             // board or a different screen says "board not visible" instead of publishing a FEN for
             // whatever happens to be inside the rectangle.
-            val check = BoardDetector.checkBoard(image, forcedQuad)
+            val check = BoardDetector.checkBoard(image, snapped)
             if (!check.ok) return null to "board not visible: " + check.reason
-            val (light, dark) = BoardDetector.cellColours(image, forcedQuad)
-            BoardDetection(forcedQuad, check.consistency, light, dark)
+            val (light, dark) = BoardDetector.cellColours(image, snapped)
+            BoardDetection(snapped, check.consistency, light, dark)
         } else {
             BoardDetector.detect(image) ?: return null to "no board found"
         }
@@ -240,15 +251,7 @@ object BoardReader {
             // Hand-placed corners are a tap on a thumbnail, and the report's video shows them landing on
             // the board's white frame rather than on the squares. Snapping them to the grid the board
             // actually has is what turns that into a readable quad.
-            if (Tuning.float("cv.snapCorners", 1f) <= 0f) {
-                GridAligner.AlignResult(forcedQuad, true, "manual corners")
-            } else {
-                val strictFit = GridAligner.alignDetailed(image, forcedQuad)
-                if (strictFit.ok) strictFit else {
-                    val relaxed = GridAligner.alignDetailed(image, forcedQuad, strict = false)
-                    if (relaxed.ok) relaxed else GridAligner.AlignResult(forcedQuad, true, "manual corners (not snapped)")
-                }
-            }
+            GridAligner.AlignResult(detection.quad, true, "manual corners")
         } else {
             // The detector now resolves the grid's cell phase itself, on the flat strip outside the
             // board. Re-fitting the grid lines here threw that away: measured over 214 detected
