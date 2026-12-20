@@ -197,6 +197,31 @@ class CaptureReadTest {
         }
     }
 
+    /**
+     * Logs what the screen itself looked like, taken through UiAutomator rather than the app's
+     * capture path.
+     *
+     * The app's own frame has shown pieces and squares at different offsets, which is either a
+     * half-updated mirror buffer or a half-drawn screen. Comparing the two tells which.
+     */
+    private fun dumpScreenShot(tag: String) {
+        runCatching {
+            val shot = instrumentation.uiAutomation.takeScreenshot()
+            val w = shot.width / 6
+            val h = shot.height / 6
+            val small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(small)
+            canvas.drawBitmap(shot, null, android.graphics.Rect(0, 0, w, h), android.graphics.Paint())
+            val bytes = java.io.ByteArrayOutputStream()
+            small.compress(android.graphics.Bitmap.CompressFormat.PNG, 60, bytes)
+            val b64 = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+            android.util.Log.i("CVTEST", "SCREEN $tag ${w}x$h len=${b64.length}")
+            b64.chunked(2000).forEachIndexed { i, chunk ->
+                android.util.Log.i("CVTEST", "SCREEN $tag part=$i b64=$chunk")
+            }
+        }
+    }
+
     /** Saves the exact frame the app recognised, so a wrong read can be seen, not guessed. */
     private fun saveCapturedFrame(tag: String) {
         runCatching {
@@ -409,6 +434,7 @@ class CaptureReadTest {
             inspectAnalysisImage(if (fen == startFen) "start" else "mid")
             logCellGrid(if (fen == startFen) "start" else "mid")
             dumpAnalysisFrame(if (fen == startFen) "start" else "mid")
+            dumpScreenShot(if (fen == startFen) "start" else "mid")
             saveCapturedFrame(if (fen == startFen) "start" else "mid")
             val expected = fen.substringBefore(' ')
             val actual = got?.substringBefore(' ')

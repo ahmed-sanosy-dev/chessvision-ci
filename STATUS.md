@@ -449,3 +449,25 @@ Two harness fixes, no vision change:
 
 If the next run reads the start position correctly, the one-cell shift was the helper app all along
 and the classifier numbers from the corpus are the only real reader measurement we have.
+
+## 2026-12-20 07:56 - the drawn screen itself has squares and pieces in different places
+
+Run 50586200963 (6b199f7) gave both scenarios fresh frames (`frames 1 -> 3`, `3 -> 5`, both
+`settled stable=2`) and both still read the start FEN, so the mid scenario is showing the start
+position: BoardLabActivity has no onNewIntent, so the second `am start` with a different FEN lands on
+the running instance and the first FEN stays. The mid-position read is still not a measurement.
+
+The start frame, with the full-repaint fix in place, still reads 56/64, and its pixels say why:
+
+    y=300  (top rank)     x 24..144 dark, then white all the way across except the pieces
+    y=456  (pawn rank)    white background, only the pieces
+    y=600  (rank 6)       145/219 alternating, board edge at x=24, cell 129.75
+    y=660  (rank 5)       219/145 alternating
+
+So the squares are drawn from about y=524 down, while the pieces of the back ranks sit at y~276 and
+y~400 and are shifted one cell right. Squares and pieces are in different places in the same frame:
+the mirror buffer holds a screen that was never actually painted that way.
+
+Next step is a screenshot taken through UiAutomator (`SCREEN <tag> part=N b64=...`), so the app's
+capture path and the real screen can be compared. If the screen is correct and the app's frame is
+not, the capture path is the bug. If both are broken, BoardLab is.
