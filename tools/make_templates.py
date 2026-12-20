@@ -40,7 +40,7 @@ def ensure_pieces(cache="/tmp/sets"):
                 if subprocess.run(["curl", "-sSf", "-o", svg, url], capture_output=True).returncode != 0:
                     print("missing", s, c + p, file=sys.stderr)
                     continue
-                subprocess.run(["magick", svg, "-background", "none", "-resize", f"{CELL}x{CELL}",
+                subprocess.run(["magick", "-background", "none", svg, "-resize", f"{CELL}x{CELL}",
                                 "-depth", "8", f"PNG32:{out}"], check=True)
 
 
