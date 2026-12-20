@@ -41,6 +41,12 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
     private val appButton = pill("app", 0xFF9AA7BC.toInt())
     private val banner = LinearLayout(context)
 
+    private var bodyView: View? = null
+    private var bannerView: View? = null
+    private var buttonsView: View? = null
+    private val collapseGlyph = label("\u25BE", 13f, 0xFF9AA7BC.toInt())
+    private var collapsed = false
+
     var onAnalyze: (() -> Unit)? = null
     var onOpenApp: (() -> Unit)? = null
     var onClose: (() -> Unit)? = null
@@ -53,14 +59,20 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
             setStroke(dp(1f).toInt(), 0xFF2A3446.toInt())
         }
         setPadding(dp(12f).toInt(), dp(10f).toInt(), dp(12f).toInt(), dp(12f).toInt())
-        layoutParams = LayoutParams(dp(238f).toInt(), LayoutParams.WRAP_CONTENT)
+        layoutParams = LayoutParams(dp(200f).toInt(), LayoutParams.WRAP_CONTENT)
 
         addView(buildHeader())
-        addView(buildBody(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f).toInt() })
-        addView(buildBanner(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f).toInt() })
-        addView(fenText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f).toInt() })
-        addView(moveText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f).toInt() })
-        addView(buildButtons(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f).toInt() })
+        bodyView = buildBody().also {
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f).toInt() })
+        }
+        bannerView = buildBanner().also {
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f).toInt() })
+        }
+        addView(fenText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f).toInt() })
+        addView(moveText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3f).toInt() })
+        buttonsView = buildButtons().also {
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f).toInt() })
+        }
     }
 
     private fun buildHeader(): View {
@@ -74,10 +86,28 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6f).toInt() })
         header.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6f).toInt() })
         header.addView(View(context), LayoutParams(0, 1, 1f))
+        collapseGlyph.setOnClickListener { setCollapsed(!collapsed) }
+        header.addView(collapseGlyph, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(10f).toInt() })
         val close = label("\u2715", 13f, 0xFF9AA7BC.toInt())
         close.setOnClickListener { onClose?.invoke() }
         header.addView(close)
         return header
+    }
+
+    /**
+     * Folds the card down to its header, so it covers one line of the board instead of a third of it.
+     * The score stays visible in the header while folded (the score view lives in the body, so folding
+     * keeps the status line and the dot, which is the part a player checks at a glance).
+     */
+    fun setCollapsed(value: Boolean) {
+        collapsed = value
+        bodyView?.visibility = if (value) GONE else VISIBLE
+        bannerView?.visibility = if (value) GONE else VISIBLE
+        fenText.visibility = if (value) GONE else VISIBLE
+        moveText.visibility = if (value) GONE else VISIBLE
+        buttonsView?.visibility = if (value) GONE else VISIBLE
+        collapseGlyph.text = if (value) "\u25B8" else "\u25BE"
+        requestLayout()
     }
 
     private fun buildBody(): View {
