@@ -320,6 +320,19 @@ class CaptureReadTest {
         return resumedPackage() == "com.chessvision.boardlab"
     }
 
+    /** Runs a shell command and returns its output, for logging device state. */
+    private fun shellOutput(command: String): String = runCatching {
+        val pfd = instrumentation.uiAutomation.executeShellCommand(command)
+        val text = java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes().decodeToString() }
+        runCatching { pfd.close() }
+        text.replace("\n", " ").trim()
+    }.getOrDefault("")
+
+    private fun logDisplayState(tag: String) {
+        android.util.Log.i("CVTEST", "$tag power: " + shellOutput("dumpsys power | grep -E 'mWakefulness=|Display Power'"))
+        android.util.Log.i("CVTEST", "$tag display: " + shellOutput("dumpsys display | grep -m2 -E 'mScreenState|mDisplayState'"))
+    }
+
     private fun openBoardLab(fen: String, set: String, cellDp: Int): Boolean {
         // A fresh process every time: an activity that is already running can keep its first FEN.
         shell("am force-stop com.chessvision.boardlab")
@@ -486,6 +499,7 @@ class CaptureReadTest {
             var previous: String? = null
             var stable = 0
             var darkFrames = 0
+            logDisplayState("before-scoring")
             while (System.currentTimeMillis() < deadline) {
                 val luma = container.visionState.lastLuma
                 val brightness = luma?.let { img ->
