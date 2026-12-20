@@ -5,11 +5,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** In-memory state for one capture session. Only the capture service writes this value. */
 class TrainingController {
-    // Analysis is on from the first frame. The user's spec is a training and review tool, and the
-    // guard - not a hidden switch - is what suspends suggestions when a competitive game's pace
-    // shows up. Starting off made live capture look broken: the overlay said "analysis off during
-    // capture" and nothing was ever analysed.
-    private val _training = MutableStateFlow(true)
+    // Fail closed. The user's spec keeps engine output inside training and review, never as move
+    // assistance in a game that is being played. Nothing here can tell a review from a live game
+    // with certainty, so the default is no suggestions at all until the user says "review".
+    private val _training = MutableStateFlow(false)
     val training = _training.asStateFlow()
 
     @Synchronized
@@ -21,5 +20,18 @@ class TrainingController {
 
     fun isTraining(): Boolean = _training.value
     fun shouldAnalyze(isLiveCapture: Boolean): Boolean = !isLiveCapture || isTraining()
-    fun reset() = setTraining(true)
+
+    /**
+     * The single decision about showing engine output, shared by the overlay and the tests.
+     *
+     * Suggestions need all three: the user asked for review, the pace of play does not look like a
+     * live game, and a capture is actually running. Anything else means no suggestions - the app
+     * says what to do instead rather than guessing.
+     */
+    fun suggestionsAllowed(
+        isLiveCapture: Boolean,
+        guard: com.chessvision.ai.core.guard.ReviewGuard.State,
+        captureActive: Boolean,
+    ): Boolean = shouldAnalyze(isLiveCapture) && guard.suggestionsAllowed && captureActive
+    fun reset() = setTraining(false)
 }

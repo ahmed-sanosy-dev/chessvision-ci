@@ -656,3 +656,23 @@ Run 50622190372 (5be51bb) finished **success**:
 APK built from 5be51bb: /downloads/ChessVisionAI-1.3.4-arm64-debug.apk, 45,659,424 bytes,
 sha256 046aa8019b0cc1de3135790d3328454ca9b09ee2d69718afaf7f1c4089843382 (arm64, contains
 lib/arm64-v8a/libstockfish.so and assets/synthetic_templates.bin).
+
+## 2026-12-20 14:43 - fail closed on suggestions
+
+The user's spec keeps engine output inside training and review, never as move assistance in a game
+being played. The previous default (analysis on, guard infers live play from pace) was an inference,
+not a guarantee.
+
+- `TrainingController` starts off and resets off: no suggestions until the user asks for review.
+- `TrainingController.suggestionsAllowed(isLiveCapture, guard, captureActive)` is now the single
+  predicate for showing engine output, used by the overlay and asserted by the tests.
+- The overlay no longer dead-ends: with review off the button reads "review" and turns review on; with
+  review on it reads "analyze" and asks for analysis. The status line says "tap analyze to review this
+  board" instead of "analysis off during capture".
+- `EngineRunTest.suggestionsAreOffUntilTheUserAsksForReview` proves all four cases: fresh session =>
+  no suggestions; explicit review at a review pace => suggestions; explicit review at live pace =>
+  still none; no capture => none.
+
+Known limit, to be stated in any report: a board image shows where the pieces are, not castling
+rights, the move counters, or whether a game is in progress. The FEN the app produces carries the
+placement; castling and counters are inferred, not read.

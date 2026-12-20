@@ -50,7 +50,15 @@ class OverlayController(
 
         val hud = OverlayHudView(service)
         hud.onAnalyze = {
-            service.startService(CaptureService.commandIntent(service, CaptureService.ACTION_ANALYZE_NOW))
+            val training = container.training
+            if (!training.isTraining()) {
+                // Fail-closed default: the first tap means "review this board", not "suggest moves".
+                service.startService(
+                    CaptureService.trainingIntent(service, enabled = true)
+                )
+            } else {
+                service.startService(CaptureService.commandIntent(service, CaptureService.ACTION_ANALYZE_NOW))
+            }
         }
         hud.onOpenApp = {
             service.startActivity(

@@ -118,6 +118,41 @@ class EngineRunTest {
     }
 
     @Test
+    fun suggestionsAreOffUntilTheUserAsksForReview() {
+        // Fail closed: a fresh controller must not suggest anything, whatever the pace.
+        val training = com.chessvision.ai.core.guard.TrainingController()
+        val guard = ReviewGuard()
+        val calm = guard.onBoardChanged(1_000_000L)
+        log("default training=${training.isTraining()} suggestions=${training.suggestionsAllowed(true, calm, true)}")
+        assertTrue("a fresh session must not be in review mode", !training.isTraining())
+        assertTrue(
+            "no suggestions may appear before the user asks for review",
+            !training.suggestionsAllowed(isLiveCapture = true, guard = calm, captureActive = true),
+        )
+
+        // The user asks for review explicitly, at a review pace: suggestions come back.
+        training.setTraining(true)
+        val allowed = training.suggestionsAllowed(true, calm, true)
+        log("after review request suggestions=$allowed")
+        assertTrue("review mode must allow suggestions at a review pace", allowed)
+
+        // Review requested, but the board is changing at a live game's pace: still nothing.
+        val live = ReviewGuard()
+        live.onBoardChanged(1_000_000L)
+        live.onBoardChanged(1_003_000L)
+        val busy = live.onBoardChanged(1_006_000L)
+        val underLivePace = training.suggestionsAllowed(true, busy, true)
+        log("review mode under live pace suggestions=$underLivePace suspended=${busy.suspended}")
+        assertTrue("a live game's pace must silence even an explicit review", !underLivePace)
+
+        // No capture running means nothing to suggest about.
+        assertTrue(
+            "suggestions need a live capture",
+            !training.suggestionsAllowed(true, calm, captureActive = false),
+        )
+    }
+
+    @Test
     fun guardStopsSuggestionsWhenMovesArriveFast() {
         val guard = ReviewGuard()
         val base = 1_000_000L
