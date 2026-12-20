@@ -89,7 +89,8 @@ class CaptureReadTest {
     /** Leaves the current UI on disk so a failed run explains itself. */
     private fun dumpUi(tag: String) {
         shell("mkdir -p /sdcard/chessvision-evidence")
-        shell("uiautomator dump /sdcard/chessvision-evidence/ui-$tag.xml")
+        // NOTE: `uiautomator dump` cannot run here - the instrumentation already owns UiAutomation
+        // and the dump process dies with "UiAutomationService ... already registered".
         shell("screencap -p /sdcard/chessvision-evidence/screen-$tag.png")
     }
 
@@ -119,16 +120,13 @@ class CaptureReadTest {
     }
 
     private fun openBoardLab(fen: String, set: String, cellDp: Int) {
-        val intent = Intent().apply {
-            setClassName("com.chessvision.boardlab", "com.chessvision.boardlab.BoardLabActivity")
-            putExtra("fen", fen)
-            putExtra("set", set)
-            putExtra("cellDp", cellDp)
-            putExtra("light", Color.rgb(240, 217, 181))
-            putExtra("dark", Color.rgb(181, 136, 99))
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        context.startActivity(intent)
+        // Started through the shell on purpose: the app under test cannot see another package on
+        // Android 11+ (the platform logged "AppsFilter: interaction ... BLOCKED"), so a direct
+        // startActivity from the instrumentation left the screen blank and every read came back empty.
+        val cmd = "am start -n com.chessvision.boardlab/.BoardLabActivity " +
+            "--es fen '$fen' --es set '$set' --ei cellDp $cellDp " +
+            "--ei light ${Color.rgb(240, 217, 181)} --ei dark ${Color.rgb(181, 136, 99)}"
+        shell(cmd)
         device.waitForIdle()
         Thread.sleep(1500)
         android.util.Log.i("CVTEST", "opened BoardLab cell=$cellDp set=$set")
