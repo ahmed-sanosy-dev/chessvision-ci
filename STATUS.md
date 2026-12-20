@@ -931,3 +931,20 @@ What is left, and it is now only two error classes:
   classifier, not a threshold.
 - **pawn colour**: e6 on `v2_40`, a black pawn read as white. That single square is what keeps `v2_40`
   refused.
+
+## 20 December - pawn colour on v2_40: median tried, rejected (negative result)
+
+`v2_40` is refused because of one square: the black pawn on e6 reads white. Instrumented
+(`DBG ink`), the piece-colour signature for that cell is **155.9** against a white/black split at
+**140.9**, while every other black piece on the frame measures 86-107 and every white one 182-192. The
+anti-aliased rim of a black piece on a light square counts as ink and drags the mean up.
+
+Switching the signature from the mean of the ink pixels to their median was measured on all three
+frames and **rejected**: `v2_100` 62 -> 61 (white king on e1 read as black), `v2_130` 63 -> 62 (bishop
+colour on c1), and `v2_40` unchanged at 63/64. Reverted; the mean ships. The measurement is kept in the
+code comment so it is not retried.
+
+A per-cell colour rule will not settle this by itself: on `v2_40` the darkest pixel of a piece separates
+the two sides cleanly (black 41-52, white 72-103) but that is an absolute brightness, and the dark
+outline of a white piece makes any bg-relative rule ambiguous. The colour decision belongs to the same
+new classifier as the rook/queen problem.
