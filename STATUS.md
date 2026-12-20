@@ -676,3 +676,12 @@ not a guarantee.
 Known limit, to be stated in any report: a board image shows where the pieces are, not castling
 rights, the move counters, or whether a game is in progress. The FEN the app produces carries the
 placement; castling and counters are inferred, not read.
+
+## 2026-12-20 14:45 - what the user has, and what the next version is based on
+
+- **Delivered to the user (via the parent): v1.3.4, built from `5be51bb`.** Reader 64/64 on three
+  positions, a real app's screenshot read without teaching, Stockfish Ng5 at depth 16.
+- **Next version base: `0dc2a6f`** (the fail-closed change). Difference from what he has: analysis
+  starts off, the overlay's button reads "review" and turns review on, then "analyze". No other
+  behaviour changes.
+- No further builds or runs until the user says what is still wrong. `0dc2a6f` stays ready.
