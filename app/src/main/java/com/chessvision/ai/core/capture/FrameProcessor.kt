@@ -52,11 +52,20 @@ class FrameProcessor(
         )
         val elapsed = System.currentTimeMillis() - started
         if (result == null) {
+            // Keep the reason: "no board found" and "the board could not be read as a real position"
+            // need different advice, and silence here is what left the user staring at a bad FEN.
+            val reason = BoardReader.readOutcome(
+                image,
+                classifier,
+                tracker.reference(),
+                forcedQuad = manualQuadProvider?.invoke(),
+                requireGrid = manualQuadProvider?.invoke() == null,
+            ).second
             visionState.capture.value = visionState.capture.value.copy(
                 framesProcessed = visionState.capture.value.framesProcessed + 1,
                 lastFrameAt = now,
                 lastFrameMillis = elapsed,
-                error = null,
+                error = if (reason.startsWith("not a readable position")) reason else null,
             )
             return null
         }

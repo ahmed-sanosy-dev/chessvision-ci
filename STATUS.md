@@ -685,3 +685,33 @@ placement; castling and counters are inferred, not read.
   starts off, the overlay's button reads "review" and turns review on, then "analyze". No other
   behaviour changes.
 - No further builds or runs until the user says what is still wrong. `0dc2a6f` stays ready.
+
+## 2026-12-20 14:51 - the user's mid-game frames: what actually goes wrong
+
+His frames from a real chess app, cropped to the board's real rectangle and read with the shipping
+reader. `bank=0` on every frame: the initial-position learning never fired (the boards are mid-game),
+so wrong learned templates are NOT the cause.
+
+Best template score per piece on his screen: 0.86-0.99 (rook 0.987, queen 0.967, king 0.965). The
+piece set is in the bank. The failures were:
+
+1. Colour, not shape. The pieces are grey/stone: a white piece on a light square is darker than the
+   square, so "brighter than its square" called it black. `RnBkKpN1` - white knight read black, white
+   queen read as a black king.
+2. The 0.72 accept rejected correct matches: knight at 0.567, queen at 0.720, both with the right type.
+3. `f1_8` is the app's own screen. The detector says `no board` there, but the app forced the saved
+   corners and produced `8/6p1/R7/8/8/8/8/8` - a FEN for a rectangle that is not a board.
+
+Fixes in this commit:
+
+- `assignPieceColours`: the two piece colours are settled by clustering the occupied cells' own ink and
+  calling the lighter cluster white, instead of comparing each piece to its square.
+- Synthetic accept 0.72 -> 0.55: the type is usually right well below 0.72; confidence is reported
+  through needsReview instead of throwing the match away.
+- Any illegal position is refused outright (`not a readable position: ...`). A wrong FEN is worse than
+  no FEN. `FrameProcessor` keeps the reason so the UI can say what to do.
+
+Measured after: `v2_40` -> `rnbqkbnr/pppp1ppp/4P3/8/8/3P4/PPP1PPPP/RNBQKBNR` (back ranks now perfect,
+one pawn colour still wrong) and then refused as 9 white pawns; `f1_8` with stale corners -> no read;
+the real-app fixtures still read exactly. Accuracy on his piece set is close but not exact yet: `v2_100`
+comes back legal with a few wrong cells (h4 rook read as a queen, c1/d1 shifted).

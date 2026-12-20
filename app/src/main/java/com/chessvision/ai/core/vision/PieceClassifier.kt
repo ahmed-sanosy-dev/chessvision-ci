@@ -66,7 +66,60 @@ class PieceClassifier(private val bank: TemplateBank) {
         // JVM measurement can sweep them without a rebuild. Unset, they read as the tuned defaults.
         private val TEMPLATE_ACCEPT: Float = Tuning.float("cv.templateAccept", 0.80f)
         /** Minimum NCC for a template rendered from open-source artwork to be believed. */
-        private val SYNTHETIC_ACCEPT: Float = Tuning.float("cv.syntheticAccept", 0.72f)
+        // A piece whose best match is 0.55 is usually the right piece on a set nobody taught: the
+        // score falls with artwork, shading and screen scaling long before the shape stops being
+        // recognisable. 0.72 rejected correct matches (a knight at 0.57, a queen at 0.72) and sent
+        // them to a fallback that guessed worse. Confidence is reported through needsReview instead.
+        private val SYNTHETIC_ACCEPT: Float = Tuning.float("cv.syntheticAccept", 0.55f)
+    }
+
+    /**
+     * Settles the two piece colours from the pieces themselves.
+     *
+     * "Brighter than its square" is not a colour rule: on a grey or stone piece set the white
+     * pieces are darker than a light square, so they come back black. What is always true is that a
+     * board has two piece colours and one of them is lighter than the other, so the occupied cells'
+     * own ink is split into two groups and the lighter group is white.
+     */
+    fun assignPieceColours(patches: List<CellPatch>, readings: List<SquareReading>, squareColours: FloatArray?): List<SquareReading> {
+        val occupied = readings.filter { it.occupied }
+        if (occupied.size < 4) return readings
+        val ink = FloatArray(readings.size) { Float.NaN }
+        for (reading in occupied) {
+            val patch = patches[reading.square]
+            val bg = squareColours?.getOrNull(reading.square) ?: patch.backgroundMean
+            var sum = 0f
+            var count = 0
+            val n = patch.size
+            for (y in 1 until n - 1) {
+                for (x in 1 until n - 1) {
+                    val v = patch.at(x, y)
+                    if (abs(v - bg) > 14f) { sum += v; count++ }
+                }
+            }
+            if (count > 8) ink[reading.square] = sum / count
+        }
+        val values = occupied.mapNotNull { ink[it.square].takeIf { v -> !v.isNaN() } }
+        if (values.size < 4) return readings
+        var lo = values.min()
+        var hi = values.max()
+        if (hi - lo < 12f) return readings
+        var lowCentre = lo
+        var highCentre = hi
+        repeat(12) {
+            var lowSum = 0f; var lowCount = 0; var highSum = 0f; var highCount = 0
+            for (v in values) {
+                if (abs(v - lowCentre) <= abs(v - highCentre)) { lowSum += v; lowCount++ } else { highSum += v; highCount++ }
+            }
+            if (lowCount > 0) lowCentre = lowSum / lowCount
+            if (highCount > 0) highCentre = highSum / highCount
+        }
+        val threshold = (lowCentre + highCentre) / 2f
+        return readings.map { reading ->
+            val value = ink[reading.square]
+            if (!reading.occupied || value.isNaN()) reading
+            else reading.copy(color = if (value >= threshold) Color.WHITE else Color.BLACK)
+        }
     }
 
     /** How many learned templates this classifier is carrying. */
