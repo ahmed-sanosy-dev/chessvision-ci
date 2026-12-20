@@ -254,7 +254,10 @@ object BoardReader {
         val patches = samplePatches(image, quad)
         val (lightMean, darkMean) = assignBackgrounds(patches)
         val colours = squareColours(patches)
-        val readings = classifier.classifyAll(patches, lightMean, darkMean, colours)
+        val rawReadings = classifier.classifyAll(patches, lightMean, darkMean, colours)
+        // The two piece colours come from the pieces on this board, not from how bright each one is
+        // against its square: a grey piece set reads black otherwise.
+        val readings = classifier.assignPieceColours(patches, rawReadings, colours)
 
         // A board that shows the initial position teaches the classifier this screen's own pieces:
         // the layout is known without recognising anything, so the patches become the templates.
@@ -316,6 +319,12 @@ object BoardReader {
             }
         }
 
+        // A board nobody can play is not a reading, it is a guess dressed as one. If no rotation
+        // produced a position that could exist on a chessboard, the caller gets nothing and a reason
+        // instead of a FEN: a wrong FEN is worse than no FEN, because it looks like an answer.
+        if (!bestLegal) {
+            return null to "not a readable position: ${bestProblems.firstOrNull() ?: "illegal"}"
+        }
         val withTurn = bestBoard.copy(sideToMove = PositionValidator.inferSideToMove(bestBoard))
         val review = readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) }
         return RecognitionResult(
