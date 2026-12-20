@@ -160,10 +160,7 @@ fun HomeScreen(
                 SectionLabel(stringResource(R.string.training_mode))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.label_training_default_off) +
-                        "your own training game or a bot: while it is on, analysis runs during live capture and the " +
-                        "floating panel draws the move on the board. Using engine help in a game against a person " +
-                        "breaks that site's rules.",
+                    stringResource(R.string.label_training_body),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )

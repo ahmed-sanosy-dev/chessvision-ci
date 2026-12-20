@@ -155,4 +155,10 @@
     <string name="label_tap_four_corners_hint">دوس على أربع أركان الرقعة: فوق شمال، فوق يمين، تحت يمين، تحت شمال. </string>
     <string name="label_depth_hint">كل تحليل ليه ميزانية وقت، فالحكم بييجي بعد النقلة بلحظة. حد العمق بس بيمنع الموبايل السريع إنه يبالغ في التفكير.</string>
     <string name="label_review_tool_intro">ChessVision أداة تدريب ومراجعة. وضع التدريب مقفول افتراضيًا وبتشغّله </string>
+    <string name="label_training_body">مقفول افتراضيًا، ومابيفضلش شغال بعد إعادة التشغيل. شغّله للجلسة دي بس، وفي تدريبك الفردي أو ضد بوت: وهو شغال، التحليل بيشتغل أثناء الالتقاط المباشر والكارت العايم بيرسم النقلة على الرقعة. استخدام مساعدة المحرك في مباراة ضد شخص بيخالف قواعد اللعبة.</string>
+    <string name="licence_stockfish_body">التطبيق ده بيضم Stockfish، محرك الشطرنج المفتوح المصدر، كمكتبة أصلية.\nحقوق النشر (C) 2004-2026 لمطوري Stockfish (شوف AUTHORS).\nمرخّص تحت رخصة GNU العامة، الإصدار 3.\nالمصدر: https://github.com/official-stockfish/Stockfish\nوChessVision AI نفسه موزّع تحت GPLv3 عشان شروط المحرك المضمّن تتحقق.</string>
+    <string name="licence_opencv_body">كاشف الرقعة ومتعرّف القطع بيستخدموا تقنيات من OpenCV (الصور التكاملية، عتبة Otsu، الارتباط المتقاطع المُعيَّر). OpenCV مرخّص تحت Apache 2.0.\nالمصدر: https://github.com/opencv/opencv</string>
+    <string name="licence_chessjs_body">توليد النقلات القانونية والتعامل مع FEN بيتبعوا القواعد اللي بيستخدمها chess.js، حقوق النشر (c) 2025 Jeff Hlywa، رخصة BSD-2-Clause. تنفيذ Kotlin هنا كود أصلي مكتوب للمشروع ده.\nالمصدر: https://github.com/jhlywa/chess.js</string>
+    <string name="licence_chessmenthol_body">اتشاف للمرجعية: https://github.com/ChessMenthol/ChessMenthol. الريبو ده ماكانش متاح أثناء التطوير، فمفيش كود منه متضمّن.</string>
+    <string name="licence_androidx_body">Compose وRoom وLifecycle وNavigation وActivity تحت Apache 2.0، حقوق النشر لمشروع أندرويد المفتوح المصدر.</string>
 </resources>
