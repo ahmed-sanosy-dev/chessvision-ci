@@ -401,3 +401,26 @@ Three separate facts fall out of that table:
 So the grid is aligned in scale and off in phase, and the classifier has a knight/king confusion on
 top of it. The next run carries a downscaled copy of the analysis image out through logcat
 (`FRAME <tag> part=N b64=...`), because the geometry cannot be settled from cell means alone.
+
+## 2026-12-20 06:52 - the test was reading stale and half-drawn frames
+
+Run 50580688440 (8874e10) carried a downscaled copy of the analysis frame out through logcat. The
+picture (`/tmp/frame-mid.png` at the time) is labelled `mid` but shows the START position: the back
+rank reads empty, rook, knight, bishop, queen, king, bishop, knight with the white rank intact below.
+Measured on the pixels: the first dark pixel of the top rank sits at x~180 in a 1080 px frame (cell 1,
+board left edge 21, cell 129.75) while the pawn rank below starts at x~70 (cell 0). The top rank is
+one cell to the right of the rank under it.
+
+Two harness faults, both proven by that frame:
+
+1. `visionState.recognition` is the service's last result, not a result for the position BoardLab is
+   showing now. Both scenarios in run 50579169060 logged byte-identical CELLGRID lines, which is only
+   possible if the second scenario was scored against the first scenario's frame. The 46/64 for the
+   mid position is therefore not a measurement of the mid position at all.
+2. A frame can be captured while the screen is still being drawn, so one read can contain rows from
+   two different renders. That is the one-cell offset in the top rank.
+
+The test now waits for two new frames after BoardLab is shown, and accepts a read only when two
+consecutive frames agree, logging `frames N -> M` and `settled stable=K got=...`. No vision code was
+changed for this: the classifier numbers stand, the geometry claims do not until they are re-measured
+on settled frames.

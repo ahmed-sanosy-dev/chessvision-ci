@@ -352,15 +352,38 @@ class CaptureReadTest {
             android.util.Log.i("CVTEST", "preview=${preview0?.width}x${preview0?.height}")
             val container = (context as ChessVisionApp).container
             val deadline = System.currentTimeMillis() + 40_000
+            // Only a read from a frame captured after BoardLab settled counts. The service keeps
+            // the last recognition, so a read taken too early describes the previous position or a
+            // frame the screen was still drawing - which is exactly how a start board got compared
+            // against a mid-game FEN, and how a half-drawn frame produced a shifted rank.
+            val framesAtStart = container.visionState.capture.value.framesProcessed
+            val freshBy = System.currentTimeMillis() + 15_000
+            while (container.visionState.capture.value.framesProcessed < framesAtStart + 2 &&
+                System.currentTimeMillis() < freshBy
+            ) {
+                Thread.sleep(250)
+            }
+            android.util.Log.i(
+                "CVTEST",
+                "frames $framesAtStart -> ${container.visionState.capture.value.framesProcessed}"
+            )
             var got: String? = null
+            var previous: String? = null
+            var stable = 0
             while (System.currentTimeMillis() < deadline) {
                 val result = container.visionState.recognition.value
                 if (result != null) {
-                    got = result.board.fen
-                    if (got.substringBefore(' ') == fen.substringBefore(' ')) break
+                    val now = result.board.fen
+                    if (now == previous) stable++ else stable = 0
+                    previous = now
+                    got = now
+                    if (now.substringBefore(' ') == fen.substringBefore(' ')) break
+                    // Two frames in a row that agree are a settled read, not a frame mid-draw.
+                    if (stable >= 2) break
                 }
-                Thread.sleep(1000)
+                Thread.sleep(700)
             }
+            android.util.Log.i("CVTEST", "settled stable=$stable got=$got")
             inspectAnalysisImage(if (fen == startFen) "start" else "mid")
             logCellGrid(if (fen == startFen) "start" else "mid")
             dumpAnalysisFrame(if (fen == startFen) "start" else "mid")
