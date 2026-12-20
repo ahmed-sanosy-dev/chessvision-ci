@@ -125,6 +125,7 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
         guard: ReviewGuard.State,
     ) {
         val suggestions = training && guard.suggestionsAllowed && captureActive
+        // With review off there is nothing to show, but the button must still lead somewhere.
         dot.setBackgroundColor(if (captureActive) 0xFF3DDC97.toInt() else 0xFFFF6B6B.toInt())
         statusText.text = if (captureActive) "review" else "idle"
         evalBar.setScore(if (suggestions) score else null)
@@ -136,7 +137,7 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
             else -> "no analysis"
         }
         bestText.text = when {
-            !training -> "analysis off during capture"
+            !training -> "tap analyze to review this board"
             !suggestions -> "suggestions paused"
             bestMove != null -> "best $bestMove"
             else -> "tap analyze"
@@ -145,8 +146,10 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
         banner.visibility = if (!guard.suggestionsAllowed) View.VISIBLE else View.GONE
         fenText.text = fen ?: "no board detected"
         moveText.text = lastMove?.let { "last move $it" } ?: ""
-        analyzeButton.isEnabled = suggestions && fen != null
-        analyzeButton.alpha = if (suggestions && fen != null) 1f else 0.4f
+        // Review off: the button turns review on. Review on: it asks for analysis.
+        analyzeButton.text = if (!training) "review" else "analyze"
+        analyzeButton.isEnabled = fen != null && (if (training) suggestions else true)
+        analyzeButton.alpha = if (analyzeButton.isEnabled) 1f else 0.4f
     }
 
     private fun scoreTextOf(score: EngineScore): String {
