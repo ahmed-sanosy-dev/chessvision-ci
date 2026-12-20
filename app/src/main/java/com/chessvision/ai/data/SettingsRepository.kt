@@ -50,7 +50,7 @@ class SettingsRepository(context: Context) {
         showBestMove = prefs.getBoolean("showBestMove", true),
         captureFps = prefs.getInt("captureFps", 1),
         reviewModeAcknowledged = prefs.getBoolean("reviewModeAcknowledged", false),
-        liveGuardEnabled = prefs.getBoolean("liveGuardEnabled", true),
+        liveGuardEnabled = prefs.getBoolean("liveGuardEnabled", false),
         confidenceThreshold = prefs.getFloat("confidenceThreshold", 0.60f),
         manualQuad = prefs.getString("manualQuad", "") ?: "",
         setupStep = prefs.getInt("setupStep", 0).coerceIn(0, 5),

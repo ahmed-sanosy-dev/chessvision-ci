@@ -104,7 +104,9 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
                 SectionLabel("Review mode")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "ChessVision is a training and review tool. Analysis is on by default, including while a game is running. Turn the live-play guard on if you want suggestions to pause by themselves when moves arrive at game pace.",
+                    "ChessVision is a training and review tool. Training mode is off by default and you turn it on " +
+                        "for one session at a time from the home screen; the live-play guard is off by default too, and " +
+                        "when you turn it on, suggestions pause by themselves while moves arrive at game pace.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )

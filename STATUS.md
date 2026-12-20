@@ -1117,3 +1117,23 @@ already reachable.
 `v2_130` a wood board, and the positions are many moves apart, so a `v2_40 -> v2_100 -> v2_130` chain
 cannot be a legal game and the parent's requested chain measurement cannot be run on them. A sequential
 capture from one game is needed: several frames a few seconds apart, same theme, same board.
+
+## 20 December - U-1..U-4, P0-4, R-3, R-5 (code changes, checked in the source)
+
+Owner decisions applied: training off by default and per session, live-play guard off by default, one
+source of truth for each setting.
+
+| item | change | check |
+|---|---|---|
+| U-1/U-2 | Home text: training is off by default, on for one session only, and the state line reads the real state ("Training mode is off") instead of "ON for this session" while the switch is disabled | build passes; text no longer contradicts the switch |
+| U-3 | `SettingsRepository.load()` read the guard's default as `true` while `AppSettings` declares `false`; both are `false` now | `grep liveGuardEnabled` shows `false` in the declaration and in `load()` |
+| U-4 | Settings text no longer says "Analysis is on by default"; it describes the training and guard defaults that are actually shipped | `grep "Analysis is on by default"` -> 0 hits |
+| P0-4 | `AppContainer.templateBank` is a single `val`; a stored bank is loaded with the new `TemplateBank.replaceWith()` so the reader, the UI and persistence act on one object. `reloadTemplatesIntoProcessor()` is implemented instead of being an empty stub | one declaration; `frameProcessor`, `MainViewModel` and persistence all reference the same instance |
+| R-3 | `toLuma`'s integer `width / maxWidth` became a ceiling: a 1080 px frame with a 640 px target now steps by 2 instead of 1 | code check; the downscale now happens |
+| R-5 | A `go` sent while the previous search has not yet produced its `bestmove` is queued and sent afterwards, and the superseded search's `bestmove` is not reported. `stop` is sent once, and only while a search is in flight | code check; the queue is cleared on every `bestmove` |
+
+Reader regression check after all of the above (JVM harness): `real_app_start` and `real_app_e4` exact,
+`v2_40` 64/64, `v2_100` 62/64, `v2_130` 62/64 - unchanged.
+
+Not done in this pass: Arabic localisation (U-8) and the RTL/layout fixes (U-5, U-6), the overlay capture
+exclusion (P0-6), and the HUD resize/collapse. Those are the next pass.

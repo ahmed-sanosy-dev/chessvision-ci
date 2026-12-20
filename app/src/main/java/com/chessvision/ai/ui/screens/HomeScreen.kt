@@ -158,16 +158,19 @@ fun HomeScreen(
                 SectionLabel("Training mode")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Off by default, and it never survives a restart. Turn it on only for your own training game: " +
-                        "while it is on, analysis runs during live capture and the floating panel draws the move on the board. " +
-                        "Using engine help in a game against a person breaks that site's rules.",
+                    "Off by default, and it never survives a restart. Turn it on for this session only, and only for " +
+                        "your own training game or a bot: while it is on, analysis runs during live capture and the " +
+                        "floating panel draws the move on the board. Using engine help in a game against a person " +
+                        "breaks that site's rules.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (training) "Training mode is ON for this session" else "Training mode is off",
+                        // The state has to read the same whether or not capture is running: the old text said
+                        // "ON for this session" while the switch was disabled and training was off (report U-2).
+                        if (training) "Training mode is on for this session" else "Training mode is off",
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = if (training) ChessColors.Amber else ChessColors.Mint,
                     )

@@ -85,6 +85,10 @@ class UciEngine(
     private val ready = Object()
     private var uciOk = false
     private var currentFen: String = Board.START_FEN
+    /** True between a `go` and its `bestmove`; a new search waits for the previous one to finish. */
+    @Volatile private var awaitingBestmove = false
+    @Volatile private var pending: (() -> Unit)? = null
+    @Volatile private var stopSent = false
 
     val isRunning: Boolean get() = running.get() && process?.isAlive == true
 
@@ -143,11 +147,30 @@ class UciEngine(
      */
     fun analyze(fen: String, movetimeMs: Long, maxDepth: Int = UciCommands.DEFAULT_MAX_DEPTH) {
         currentFen = fen
+        // Stockfish does not tag its output with a search id, so the only way to be sure a `bestmove`
+        // belongs to the position on screen is to not have two searches in flight. If a search is still
+        // finishing after `stop`, this one waits for its `bestmove` before it is sent (report R-5): a
+        // stale bestmove used to arrive after the new `go` and be reported as the new position's move.
+        if (awaitingBestmove) {
+            pending = { sendSearch(fen, movetimeMs, maxDepth) }
+            return
+        }
+        sendSearch(fen, movetimeMs, maxDepth)
+    }
+
+    private fun sendSearch(fen: String, movetimeMs: Long, maxDepth: Int) {
+        awaitingBestmove = true
         send(UciCommands.position(fen))
         send(UciCommands.search(movetimeMs, maxDepth))
     }
 
-    fun stopAnalysis() = send("stop")
+    fun stopAnalysis() {
+        // Stop only makes sense while a search is in flight, and only once: sending it twice would leave
+        // the queue waiting for a second `bestmove` that never comes.
+        if (!awaitingBestmove || stopSent) return
+        stopSent = true
+        send("stop")
+    }
 
     fun newGame() = send("ucinewgame")
 
@@ -187,7 +210,14 @@ class UciEngine(
             line.startsWith("info ") -> parseInfo(line)
             line.startsWith("bestmove") -> {
                 val move = line.split(" ").getOrNull(1)?.takeIf { it != "(none)" }
-                listener.onBestMove(move)
+                val queued = pending
+                pending = null
+                awaitingBestmove = false
+                stopSent = false
+                // A search that was superseded must not report its move: the queued search's result is
+                // the one that belongs to the board on screen.
+                if (queued == null) listener.onBestMove(move)
+                queued?.invoke()
             }
             line.startsWith("id name") -> {}
             else -> {}
