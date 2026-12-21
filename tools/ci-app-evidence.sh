@@ -52,8 +52,14 @@ launch_app() {
 }
 
 ensure_installed || true
-# The pixel gate reads the screenshot, so it needs Pillow on the runner.
-python3 -m pip install --quiet --disable-pip-version-check pillow >/dev/null 2>&1 || true
+# A gate that has never failed on purpose is not a gate: prove first that it fails for the right reason on
+# inputs built to be wrong (no board, shifted rect, a white piece with no outline, an unreadable file).
+if python3 tools/BoardContrast.py --selftest > artifacts/gate-selftest.txt 2>&1; then
+  echo "board gate selftest: passed"
+else
+  echo "board gate selftest: FAILED - the gate cannot be trusted this run"
+  cat artifacts/gate-selftest.txt 2>/dev/null || true
+fi
 
 # Contrast of every painted colour pair, measured rather than eyeballed: six black palette pieces shipped
 # invisible because their glyph was one shade off the chip behind them. Colours come from Theme.kt.
@@ -158,6 +164,7 @@ if launch_app; then
     case $? in
       0) echo "board contrast: every piece reads" ;;
       2) echo "board contrast: RECT WRONG - the gate did not look at the board, fix the rect before reading any number" ;;
+      3) echo "board contrast: GATE_UNAVAILABLE - the screenshot could not be read, so this run says nothing about the board" ;;
       *) echo "board contrast: PIECES BELOW THE BAR" ;;
     esac
   else
