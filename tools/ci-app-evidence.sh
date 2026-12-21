@@ -62,6 +62,10 @@ if launch_app; then
   W=${SIZE%x*}
   H=${SIZE#*x}
   if [ -n "$W" ] && [ -n "$H" ]; then
+    # The training-only dialog sits over the tab bar until it is dismissed ("فهمت", measured on the 719x1598
+    # still: x 175, y 963 of that image). Without this tap the Live tab is never reached.
+    adb shell input tap $((W * 263 / 1080)) $((H * 1446 / 2400)) || true
+    sleep 2
     adb shell input tap $((W * 632 / 1080)) $((H * 2157 / 2400)) || true
     sleep 4
     timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
