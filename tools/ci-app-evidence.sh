@@ -17,7 +17,9 @@ resumed() {
 
 launch_app() {
   for attempt in 1 2 3; do
-    adb shell am start -W -n "$ACTIVITY" >/dev/null 2>&1 || true
+    # The output is kept: swallowing it is why the first version could not say whether the launch was
+    # rejected or the app died right after it (measured 21 Dec, run 50707133267: three attempts, no app).
+    adb shell am start -W -n "$ACTIVITY" 2>&1 | sed "s/^/attempt $attempt: /" || true
     sleep 12
     if resumed; then
       echo "app resumed on attempt $attempt"
@@ -27,13 +29,33 @@ launch_app() {
   done
   echo "app never became the resumed activity"
   adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -3
+  # What the app itself said: a crash here is the whole explanation, and it belongs in the artifacts.
+  timeout 30 adb logcat -d -b crash 2>/dev/null | tail -60 > artifacts/app-crash.txt || true
+  timeout 30 adb logcat -d 2>/dev/null | grep -E 'chessvision|AndroidRuntime' | tail -60 > artifacts/app-logcat.txt || true
+  echo "--- crash buffer"
+  cat artifacts/app-crash.txt
   return 1
 }
 
-launch_app || true
-# Give the first frame and the Arabic banner time to draw before the still.
-sleep 5
-timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
+if launch_app; then
+  # Give the first frame and the Arabic banner time to draw before the still.
+  sleep 5
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
+  # The Live tab is where the "pieces learned for this theme" line lives; the first screen only shows the
+  # first-run card. Tap it by its share of the screen so the capture works at any resolution.
+  SIZE=$(adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)
+  W=${SIZE%x*}
+  H=${SIZE#*x}
+  if [ -n "$W" ] && [ -n "$H" ]; then
+    adb shell input tap $((W * 632 / 1080)) $((H * 2157 / 2400)) || true
+    sleep 4
+    timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
+  fi
+else
+  # No app on screen: keep the still so the failure is visible, and say so in the artifacts.
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
+  echo "no app on screen when the still was taken" > artifacts/app-missing.txt
+fi
 
 # Record only after the tests: while screenrecord runs, MediaProjection hands the app black frames
 # (measured: 122 and then 65 "frame too dark (mean=0)" lines with every scenario at 0/64).
