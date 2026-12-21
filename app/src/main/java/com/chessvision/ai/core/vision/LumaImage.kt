@@ -10,6 +10,11 @@ class LumaImage(
     val width: Int,
     val height: Int,
     val data: IntArray,
+    /**
+     * Packed 0xRRGGBB colour, when the frame came from a source that had colour. Luma alone cannot tell a
+     * grey board from a green one, and telling board themes apart is what the learned banks are filed by.
+     */
+    val rgb: IntArray? = null,
 ) {
     init {
         require(data.size == width * height) { "luma buffer is ${data.size} for ${width}x$height" }
@@ -103,7 +108,7 @@ class LumaImage(
                 // Integer Rec.601 luma.
                 out[i] = (r * 77 + g * 150 + b * 29) shr 8
             }
-            return LumaImage(width, height, out)
+            return LumaImage(width, height, out, pixels.copyOf(width * height))
         }
 
         fun fromRows(rows: Array<IntArray>): LumaImage {

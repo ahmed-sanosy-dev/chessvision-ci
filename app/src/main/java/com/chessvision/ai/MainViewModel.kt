@@ -14,6 +14,7 @@ import com.chessvision.ai.core.vision.BoardReader
 import com.chessvision.ai.core.vision.PieceClassifier
 import com.chessvision.ai.core.vision.RecognitionResult
 import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.core.vision.ThemeSignature
 import com.chessvision.ai.data.AnalysisEntity
 import com.chessvision.ai.data.GameEntity
 import com.chessvision.ai.data.MoveEntity
@@ -145,7 +146,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             visionState.recognition.collect { result ->
                 if (result == null) return@collect
-                val theme = themeKeyOf(result, result.quad.sideEstimate / 8f)
+                val theme = themeKeyOf(result, null)
                 if (theme == container.loadedTheme) {
                     bankThemeMismatch = false
                     return@collect
@@ -306,12 +307,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * The theme of a recognised board, as the key its learned bank is stored under: the two square colours
      * and the cell size, each bucketed, because two boards that differ in any of them need separate banks.
      */
-    private fun themeKeyOf(result: RecognitionResult, cellSizePx: Float): String =
-        "L%d-D%d-C%d".format(
-            (result.lightMean / 8f).roundToInt(),
-            (result.darkMean / 8f).roundToInt(),
-            (cellSizePx / 4f).roundToInt(),
-        )
+    private fun themeKeyOf(result: RecognitionResult, image: LumaImage?): String {
+        val key = image?.let { ThemeSignature.of(it, result.quad, result.lightMean, result.darkMean) }
+            ?: ThemeSignature.Key(result.lightMean, result.darkMean, result.quad.sideEstimate / 8f, 0, 0f)
+        // A frame captured without colour keeps the brightness-only key, so banks already taught on the
+        // capture path stay readable; only the hue-bearing key can split two flat themes apart.
+        if (image?.rgb == null) {
+            return "L%d-D%d-C%d".format((key.light / 8f).roundToInt(), (key.dark / 8f).roundToInt(), (key.cell / 4f).roundToInt())
+        }
+        return key.render()
+    }
 
     fun learnFromImportedBoard() {
         val importedBoard = _imported.value
@@ -319,7 +324,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _message.value = "Import or capture a board first"
             return
         }
-        val themeKey = themeKeyOf(importedBoard.result, importedBoard.result.quad.sideEstimate / 8f)
+        val themeKey = themeKeyOf(importedBoard.result, importedBoard.image)
         viewModelScope.launch(Dispatchers.Default) {
             val (learned, agreement) = BoardReader.learnTemplates(
                 image = importedBoard.image,
@@ -348,7 +353,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _message.value = "Start capture and show a board first"
             return
         }
-        val themeKey = themeKeyOf(result, result.quad.sideEstimate / 8f)
+        val themeKey = themeKeyOf(result, image)
         viewModelScope.launch(Dispatchers.Default) {
             val (learned, agreement) = BoardReader.learnTemplates(
                 image = image,
