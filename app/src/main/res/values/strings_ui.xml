@@ -232,4 +232,6 @@
     <string name="color_black">Black</string>
     <string name="score_mate">Mate in %1$s for %2$s</string>
     <string name="score_none">-</string>
+    <string name="label_position_summary">Side to move: %1$s · castling: %2$s · en passant: %3$s</string>
+    <string name="label_none">none</string>
 </resources>

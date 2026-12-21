@@ -74,9 +74,12 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
             color = ChessColors.Mint,
         )
         Text(
-            stringResource(R.string.label_side_to_move) + board.sideToMove.label +
-                " · castling: " + board.castling.fen +
-                " · en passant: " + (board.enPassant?.let { com.chessvision.ai.core.chess.Squares.name(it) } ?: "-"),
+            stringResource(
+                R.string.label_position_summary,
+                stringResource(if (board.sideToMove == ChessColor.WHITE) R.string.color_white else R.string.color_black),
+                board.castling.fen.ifBlank { stringResource(R.string.label_none) },
+                board.enPassant?.let { com.chessvision.ai.core.chess.Squares.name(it) } ?: stringResource(R.string.label_none),
+            ),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = ChessColors.TextSecondary,
         )
