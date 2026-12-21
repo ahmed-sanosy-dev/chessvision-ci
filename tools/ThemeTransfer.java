@@ -46,7 +46,7 @@ public class ThemeTransfer {
             PieceClassifier cold = new PieceClassifier(new TemplateBank());
             StringBuilder line = new StringBuilder("cold (no teaching)                       :");
             for (int read = 0; read < n; read++) {
-                var outcome = BoardReader.INSTANCE.readOutcome(images[read], cold, null, quads[read], null, false);
+                var outcome = BoardReader.INSTANCE.readOutcome(images[read], cold, null, quads[read], null, false, null);
                 var result = outcome.getFirst();
                 int correct = 0;
                 if (result != null) {
@@ -62,7 +62,7 @@ public class ThemeTransfer {
             PieceClassifier classifier = new PieceClassifier(bank);
             var learned = BoardReader.INSTANCE.learnFromConfirmed(images[taught], classifier, quads[taught], start);
             // The key the app files a learned bank under: bucketed light mean, dark mean and cell size.
-            var own = BoardReader.INSTANCE.readOutcome(images[taught], classifier, null, quads[taught], null, false).getFirst();
+            var own = BoardReader.INSTANCE.readOutcome(images[taught], classifier, null, quads[taught], null, false, null).getFirst();
             // The key the app files a learned bank under now: brightness of both square colours, the cell
             // size, and the theme's hue when the squares carry any colour.
             var signature = ThemeSignature.INSTANCE.of(images[taught], quads[taught],
@@ -71,7 +71,7 @@ public class ThemeTransfer {
             StringBuilder line = new StringBuilder(String.format("taught on %-12s key %-12s (%d templates, agreement %.3f):",
                 names[taught], key, learned.getFirst(), learned.getSecond()));
             for (int read = 0; read < n; read++) {
-                var outcome = BoardReader.INSTANCE.readOutcome(images[read], classifier, null, quads[read], null, false);
+                var outcome = BoardReader.INSTANCE.readOutcome(images[read], classifier, null, quads[read], null, false, null);
                 var result = outcome.getFirst();
                 int correct = 0;
                 if (result != null) {

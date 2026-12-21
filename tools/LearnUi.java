@@ -33,7 +33,7 @@ public class LearnUi {
         System.out.println(new File(args[0]).getName() + " learned=" + out.getFirst()
             + " agreement=" + String.format("%.3f", out.getSecond()) + " bank=" + bank.counts());
         // read the same frame back with the bank that was just built
-        var r = BoardReader.INSTANCE.readOutcome(img, classifier, confirmed, q, null, false).getFirst();
+        var r = BoardReader.INSTANCE.readOutcome(img, classifier, confirmed, q, null, false, null).getFirst();
         System.out.println("  reread -> " + (r == null ? "null" : r.getBoard().getFen()) + " legal=" + (r != null && r.getLegal()));
     }
 }

@@ -30,12 +30,12 @@ public class LearnRead {
         SyntheticTemplates.INSTANCE.load(new FileInputStream("app/src/main/assets/synthetic_templates.bin").readAllBytes());
         PieceModel.INSTANCE.load(new FileInputStream("app/src/main/assets/piece_model.bin").readAllBytes());
         PieceClassifier classifier = new PieceClassifier(new TemplateBank());
-        var learn = BoardReader.INSTANCE.readOutcome(load(args[0]), classifier, null, quad(args[1]), null, false);
+        var learn = BoardReader.INSTANCE.readOutcome(load(args[0]), classifier, null, quad(args[1]), null, false, null);
         RecognitionResult first = learn.getFirst();
         System.out.println("learn: " + (first == null ? "null" : first.getBoard().getFen())
             + "  bank=" + classifier.bankSize() + "  (" + learn.getSecond() + ")");
         for (int i = 2; i + 1 < args.length; i += 2) {
-            var out = BoardReader.INSTANCE.readOutcome(load(args[i]), classifier, null, quad(args[i + 1]), null, false);
+            var out = BoardReader.INSTANCE.readOutcome(load(args[i]), classifier, null, quad(args[i + 1]), null, false, null);
             RecognitionResult r = out.getFirst();
             System.out.println(new File(args[i]).getName() + " -> " + (r == null ? "null" : r.getBoard().getFen())
                 + "  legal=" + (r != null && r.getLegal()) + "  bank=" + classifier.bankSize() + "  (" + out.getSecond() + ")");

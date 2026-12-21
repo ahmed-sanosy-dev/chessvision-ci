@@ -34,7 +34,7 @@ public class LearnConfirmed {
             + String.format("%.3f", learned.getSecond()) + ", bank " + classifier.bankSize());
         Board previous = confirmed;
         for (int i = 3; i + 1 < args.length; i += 2) {
-            var out = BoardReader.INSTANCE.readOutcome(load(args[i]), classifier, previous, quad(args[i + 1]), null, false);
+            var out = BoardReader.INSTANCE.readOutcome(load(args[i]), classifier, previous, quad(args[i + 1]), null, false, null);
             RecognitionResult r = out.getFirst();
             System.out.println(new File(args[i]).getName() + " -> " + (r == null ? "null" : r.getBoard().getFen())
                 + "  legal=" + (r != null && r.getLegal()) + "  (" + out.getSecond() + ")");

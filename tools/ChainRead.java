@@ -34,7 +34,7 @@ public class ChainRead {
         // --learn <png> <quad>: learn this screen's pieces from a start-position frame first.
         if (args.length > 2 && args[0].equals("--learn")) {
             LumaImage luma = load(args[1]);
-            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, null, quad(args[2]), null, false);
+            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, null, quad(args[2]), null, false, null);
             System.out.println("learn: " + (out.getFirst() == null ? "null" : out.getFirst().getBoard().getFen())
                 + "  bank=" + classifier.bankSize() + "  (" + out.getSecond() + ")");
             start = 3;
@@ -55,7 +55,7 @@ public class ChainRead {
             } else {
                 q = quad(args[i + 1]);
             }
-            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, continuity ? previous : null, q, null, false);
+            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, continuity ? previous : null, q, null, false, null);
             RecognitionResult r = out.getFirst();
             System.out.println(new File(args[i]).getName() + " -> " + (r == null ? "null" : r.getBoard().getFen())
                 + "  legal=" + (r != null && r.getLegal()) + "  (" + out.getSecond() + ")");
