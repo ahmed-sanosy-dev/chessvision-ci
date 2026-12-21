@@ -123,12 +123,32 @@ if launch_app; then
   # Analyse the position the reader produced: this is the proof that the chain runs to the engine and shows
   # its answer on screen, not just that a board was read.
   tap_text "تحليل الوضع" || true
-  sleep 8
+  sleep 12
+  # The engine panel sits below the board: without scrolling, the still shows a FEN and no analysis, which
+  # reads as "the analysis never appeared". Scroll until the panel is on screen.
+  for i in 1 2 3; do
+    adb shell input swipe 360 1400 360 700 300 || true
+    sleep 1
+  done
+  sleep 2
   timeout 30 adb exec-out screencap -p > artifacts/screen-3c-review.png || true
+  adb shell uiautomator dump /sdcard/ui-review.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui-review.xml artifacts/ui-review.xml >/dev/null 2>&1 || true
   # The corners screen, which is the manual path: a frame the user drags with the grid inside it and a live
   # read. Photographed so the delivery has a still of it, not only a harness.
   tap_text "الأركان" || true
+  sleep 3
+  # The emulator's projection delivers blank frames, so there is no captured frame to drag the rectangle on;
+  # import a real board image instead, which is the same screen and the same code path a user takes.
+  adb push app/src/androidTest/assets/real_device_start.jpg /sdcard/Pictures/board.jpg >/dev/null 2>&1 || true
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/board.jpg >/dev/null 2>&1 || true
+  tap_text "استيراد صورة" || true
   sleep 4
+  # The system photo picker: take the first photo it offers.
+  adb shell input tap 180 620 || true
+  sleep 4
+  adb shell input tap 180 620 || true
+  sleep 5
   timeout 30 adb exec-out screencap -p > artifacts/screen-3d-corners.png || true
   adb shell uiautomator dump /sdcard/ui-corners.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui-corners.xml artifacts/ui-corners.xml >/dev/null 2>&1 || true
