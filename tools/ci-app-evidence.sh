@@ -83,6 +83,9 @@ if launch_app; then
     sleep 3
   }
   tap_text "فهمت" || true
+  # Live: the status line "pieces learned for this theme" lives here.
+  tap_text "مباشر" || true
+  # The start button only exists on the Live screen, so capture is started here, after that tab is open.
   # Start capture so the blank-frame panel is actually exercised. The consent dialog's wording varies by
   # platform version, so the same labels CaptureReadTest uses are tried in turn, polling for up to 20 s.
   tap_text "ابدأ التقاط الشاشة" || true
@@ -97,8 +100,6 @@ if launch_app; then
   echo "consent tapped: $CONSENTED"
   sleep 10
   timeout 30 adb exec-out screencap -p > artifacts/screen-3a-capturing.png || true
-  # Live: the status line "pieces learned for this theme" lives here.
-  tap_text "مباشر" || true
   timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
   # Review: the drawn board, which is where a mirrored board shows (the start position's pieces are symmetric,
   # so the file labels a..h from the left are the tell).
