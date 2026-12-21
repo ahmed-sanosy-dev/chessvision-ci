@@ -232,4 +232,6 @@
     <string name="color_black">الأسود</string>
     <string name="score_mate">مات في %1$s نقلة — الفوز لـ%2$s</string>
     <string name="score_none">-</string>
+    <string name="label_position_summary">الدور لـ%1$s · التبييت: %2$s · التجاوز: %3$s</string>
+    <string name="label_none">مفيش</string>
 </resources>
