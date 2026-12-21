@@ -362,6 +362,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * stored for the same theme key that reads this frame better than they do.
      */
     private fun refuseToSave(themeKey: String, agreement: Float, previousRead: Float?): String? {
+        // Nothing was learned at all: the corners do not sit on the board's own grid, so every template
+        // would be cut from the wrong cell (measured: a grid a quarter cell off learns 32 templates that
+        // verify against themselves and then read 57/64 on the correct grid).
+        if (agreement == 0f) {
+            container.templateBank.clear()
+            android.util.Log.i("CVLEARN", "refused theme=$themeKey new=0 previous=${previousRead ?: "none"} reason=corners")
+            return "Not saved: the corners do not sit on the board's grid. Move them onto the board's " +
+                "outer squares and try again."
+        }
         if (agreement < 1f) {
             container.templateBank.clear()
             android.util.Log.i("CVLEARN", "refused theme=$themeKey new=$agreement previous=${previousRead ?: "none"} reason=read-back")
