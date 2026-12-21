@@ -11,6 +11,24 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # The live-capture wall may be the emulator's renderer rather than the app: only the default GPU mode
+        # was ever tried. Three configurations, one run each, then stop.
+        include:
+          - name: gpu-swiftshader
+            gpu: swiftshader_indirect
+            arch: x86_64
+            abi: x86_64
+          - name: gpu-host
+            gpu: host
+            arch: x86_64
+            abi: x86_64
+          - name: gpu-swiftshader-arm64
+            gpu: swiftshader_indirect
+            arch: arm64-v8a
+            abi: arm64-v8a
     steps:
       - uses: actions/checkout@v4
 
@@ -42,22 +60,22 @@ jobs:
           sudo docker image prune -af 2>/dev/null || true
           df -h /
 
-      - name: Build debug APKs (arm64 + x86_64)
+      - name: Build debug APKs (matrix ABI)
         run: |
-          ./gradlew --no-daemon --max-workers=4 -Pabis=arm64-v8a,x86_64 \
+          ./gradlew --no-daemon --max-workers=4 -Pabis=${{ matrix.abi }} \
             :app:assembleDebug :boardlab:assembleDebug
 
-      - name: Instrumented tests on a real emulator
+      - name: Instrumented tests on a real emulator (${{ matrix.name }})
         timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
-          arch: x86_64
+          arch: ${{ matrix.arch }}
           profile: pixel_6
           cores: 4
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -no-snapshot
           disable-animations: true
           script: |
             set -x
