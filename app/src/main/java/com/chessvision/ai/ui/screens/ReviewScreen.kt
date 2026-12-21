@@ -201,7 +201,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     color = ChessColors.TextPrimary,
                 )
                 Text(
-                    stringResource(R.string.label_best_depth, engine.bestMove ?: "-", engine.depth),
+                    stringResource(R.string.label_best_depth, engine.bestMove ?: "-", engine.depth.toString()),
                     fontSize = 12.sp,
                     color = ChessColors.Mint,
                 )

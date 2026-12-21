@@ -67,8 +67,8 @@ fun scoreText(score: EngineScore?, sideToMove: Color): String {
     if (score == null) return stringResource(R.string.label_not_analysed)
     score.mateIn?.let { mate ->
         val winner = if ((mate > 0) == (sideToMove == Color.WHITE)) Color.WHITE else Color.BLACK
-        return stringResource(R.string.score_mate, abs(mate), colorName(winner))
+        return stringResource(R.string.score_mate, abs(mate).toString(), colorName(winner))
     }
-    score.centipawns?.let { return ltr(String.format("%+.2f", it / 100.0)) }
+    score.centipawns?.let { return ltr(String.format(java.util.Locale.ROOT, "%+.2f", it / 100.0)) }
     return stringResource(R.string.score_none)
 }

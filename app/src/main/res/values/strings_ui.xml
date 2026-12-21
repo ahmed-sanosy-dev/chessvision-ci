@@ -205,7 +205,7 @@
     <string name="stored_moves_count">%1$d stored moves</string>
     <string name="label_analysing">Analysing...</string>
     <string name="label_engine_not_ready">Engine not ready: %1$s</string>
-    <string name="label_best_depth">Best move: %1$s · depth %2$d</string>
+    <string name="label_best_depth">Best move: %1$s · depth %2$s</string>
     <string name="msg_engine_did_not_start">The engine did not start.</string>
     <string name="msg_could_not_decode">Could not open the image.</string>
     <string name="msg_open_corners_mark">Open Corners and mark the board on the picture.</string>
@@ -230,6 +230,6 @@
     <string name="issue_insufficient_material">Insufficient material to mate</string>
     <string name="color_white">White</string>
     <string name="color_black">Black</string>
-    <string name="score_mate">Mate in %1$d for %2$s</string>
+    <string name="score_mate">Mate in %1$s for %2$s</string>
     <string name="score_none">-</string>
 </resources>
