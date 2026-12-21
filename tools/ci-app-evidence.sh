@@ -128,6 +128,21 @@ if launch_app; then
   sleep 10
   timeout 30 adb exec-out screencap -p > artifacts/screen-3a-capturing.png || true
   timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
+  # Import a real frame through the app's own pipeline, then photograph import -> read -> review -> engine.
+  # The system photo picker does not survive an unattended run (measured: the picker opened and no image
+  # landed), so the debug build accepts the picture path directly; the read is the shipping reader on the
+  # same real device frame the JVM harnesses use.
+  FRAME_DIR=/sdcard/Android/data/com.chessvision.ai.debug/files
+  adb push app/src/androidTest/assets/real_device_start.jpg "$FRAME_DIR/import_frame.jpg" >/dev/null 2>&1 || true
+  adb shell am force-stop com.chessvision.ai.debug || true
+  sleep 2
+  adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity \
+    --es import_frame_path "$FRAME_DIR/import_frame.jpg" >/dev/null 2>&1 || true
+  sleep 18
+  tap_text "فهمت" || true
+  tap_text "مراجعة" || true
+  sleep 3
+  adb exec-out screencap -p > artifacts/screen-3b-review-imported.png || true
   # Review: the drawn board, which is where a mirrored board shows (the start position's pieces are symmetric,
   # so the file labels a..h from the left are the tell).
   tap_text "مراجعة" || true

@@ -206,4 +206,15 @@
     <string name="label_analysing">جاري التحليل…</string>
     <string name="label_engine_not_ready">المحرك مش جاهز: %1$s</string>
     <string name="label_best_depth">أفضل نقلة: %1$s · عمق %2$d</string>
+    <string name="msg_engine_did_not_start">المحرك مشتغلش</string>
+    <string name="msg_could_not_decode">مش قادر أفتح الصورة</string>
+    <string name="msg_open_corners_mark">افتح الأركان وحدّد الرقعة على الصورة</string>
+    <string name="msg_board_recognised_confidence">الرقعة اتقرأت بثقة %1$d%%</string>
+    <string name="msg_board_recognised_unsure">الرقعة اتقرأت — %1$d خانة محتاجة نظرة</string>
+    <string name="msg_import_failed">الاستيراد فشل</string>
+    <string name="msg_learn_not_saved_corners">مش هيتحفظ: الأركان مش على شبكة الرقعة. حرّكهم على مربعات الرقعة الخارجية وجرّب تاني.</string>
+    <string name="msg_learn_not_saved_readback">مش هيتحفظ: القوالب بتقرا الرقعة دي بنسبة %1$d%% وكل خانة لازم تطابق الرقعة اللي أكدتها (100%%). علّم من صورة أوضح لنفس الرقعة.</string>
+    <string name="msg_learn_not_saved_worse">مش هيتحفظ: الثيم ده عنده قوالب بتقراه أحسن (%1$d%% مقابل %2$d%%).</string>
+    <string name="msg_templates_check_note">راجع الرقعة المؤكدة بنفسك: الفحص مش بيفرّق بين قطعة غلط وقطعة صح.</string>
+    <string name="history_review_title">مراجعة %1$s</string>
 </resources>

@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -52,6 +53,8 @@ import com.chessvision.ai.ui.screens.ReviewScreen
 import com.chessvision.ai.ui.screens.SettingsScreen
 import com.chessvision.ai.ui.theme.ChessColors
 import com.chessvision.ai.ui.theme.ChessVisionTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -115,6 +118,20 @@ class MainActivity : ComponentActivity() {
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         vm.startEngine()
+        // Debug builds only: open a picture straight through the app's own import pipeline, so the evidence
+        // run can photograph import -> read -> review -> engine without the system photo picker (which does
+        // not survive an unattended emulator run). The read itself is the shipping reader on a real frame.
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable) {
+            intent?.getStringExtra("import_frame_path")?.let { path ->
+                lifecycleScope.launch {
+                    // The template bank loads from assets in a coroutine at startup; importing before it is
+                    // ready reads nothing (measured on the emulator as "the reader returned nothing").
+                    delay(6_000)
+                    vm.importScreenshot(Uri.fromFile(java.io.File(path)))
+                }
+            }
+        }
         setContent {
             ChessVisionTheme {
                 Surface(color = ChessColors.Ink, modifier = Modifier.fillMaxSize()) {
