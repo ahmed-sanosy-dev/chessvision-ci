@@ -25,6 +25,11 @@ jobs:
             gpu: swiftshader_indirect
             arch: x86_64
             abi: x86_64
+          # One attempt, asked for on 21 Dec: -gpu guest was never tried.
+          - name: guest
+            gpu: guest
+            arch: x86_64
+            abi: x86_64
     steps:
       - uses: actions/checkout@v4
 
