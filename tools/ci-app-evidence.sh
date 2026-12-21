@@ -68,7 +68,13 @@ if launch_app; then
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml artifacts/ui.xml >/dev/null 2>&1 || true
     local bounds
-    bounds=$(grep -o "text=\"$1\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
+    # Prefer a clickable node: the review screen carries the word "تحليل" twice, once as the panel's section
+    # header and once as the button. Matching the first node tapped the header, which does nothing, and the
+    # still then read as "the analyse button does nothing" (run 50851532257).
+    bounds=$(grep -o "text=\"$1\"[^>]*clickable=\"true\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
+    if [ -z "$bounds" ]; then
+      bounds=$(grep -o "text=\"$1\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
+    fi
     if [ -z "$bounds" ]; then
       echo "no node with text $1 in the accessibility tree"
       return 1
@@ -83,8 +89,8 @@ if launch_app; then
     sleep 3
   }
   tap_text "فهمت" || true
-  # Analysis only runs in training/review mode (the app's own guard, and the reason a review screen can show
-  # "not analysed" with the analyse button present). Turn training on for the session before asking the engine.
+  # Training mode governs live suggestions and the overlay, not the review screen's analyse button; it is
+  # switched on here so the session matches the app's training/review mode.
   tap_text "تشغيل التدريب" || true
   sleep 2
   tap_text "فهمت" || true
@@ -130,7 +136,20 @@ if launch_app; then
   # its answer on screen, not just that a board was read.
   # The button on the review screen reads "تحليل" (analyse); "تحليل الوضع" is the Live tab's label.
   tap_text "تحليل" || true
-  sleep 15
+  # Wait for the engine to answer: poll the tree for the analysis panel leaving "متحللتش" (not analysed).
+  for i in 1 2 3 4 5 6 7 8; do
+    sleep 4
+    adb shell uiautomator dump /sdcard/ui-probe.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui-probe.xml artifacts/ui-probe.xml >/dev/null 2>&1 || true
+    if ! grep -q "متحللتش" artifacts/ui-probe.xml 2>/dev/null; then
+      echo "analysis answered after $((i * 4))s"
+      break
+    fi
+    if [ "$i" = "4" ]; then
+      # Second attempt: the first tap may have landed before the panel was laid out.
+      tap_text "تحليل" || true
+    fi
+  done
   # The engine panel sits below the board: without scrolling, the still shows a FEN and no analysis, which
   # reads as "the analysis never appeared". Scroll until the panel is on screen.
   for i in 1 2 3; do

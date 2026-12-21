@@ -199,7 +199,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     color = ChessColors.TextPrimary,
                 )
                 Text(
-                    "best ${engine.bestMove ?: "-"}   depth ${engine.depth}",
+                    stringResource(R.string.label_best_depth, engine.bestMove ?: "-", engine.depth),
                     fontSize = 12.sp,
                     color = ChessColors.Mint,
                 )
@@ -208,10 +208,23 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The button says what it is doing: while the engine runs it is disabled and reads
+                    // "جاري التحليل…"; when the engine could not start the reason sits next to it instead of
+                    // a button that looks live and does nothing.
                     Button(
                         onClick = { vm.analyzeReviewBoard() },
+                        enabled = !engine.thinking && engine.error == null,
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
-                    ) { Text(stringResource(R.string.analyse)) }
+                    ) {
+                        Text(stringResource(if (engine.thinking) R.string.label_analysing else R.string.analyse))
+                    }
+                    engine.error?.let {
+                        Text(
+                            stringResource(R.string.label_engine_not_ready, it),
+                            fontSize = 11.sp,
+                            color = ChessColors.Danger,
+                        )
+                    }
                     val guided by vm.guideImage.collectAsState()
                     if (guided != null) {
                         val settings by vm.settings.collectAsState()

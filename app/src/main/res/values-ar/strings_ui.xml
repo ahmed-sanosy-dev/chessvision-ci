@@ -106,7 +106,7 @@
     <string name="label_no_board_detected">مفيش رقعة ظاهرة. افتح تطبيق شطرنج، خلّي الرقعة كاملة في الشاشة، وتأكد إن الشاشة مش في طبقة غامقة.</string>
     <string name="label_nodes">العقد</string>
     <string name="label_not_legal_position">مش وضع قانوني</string>
-    <string name="label_not_analysed">مااتحللتش</string>
+    <string name="label_not_analysed">متحللتش</string>
     <string name="label_nothing_saved">مفيش حاجة محفوظة</string>
     <string name="label_on_this_session">شغال في الجلسة دي</string>
     <string name="label_overlay_granted">إذن الكارت العايم ممنوح</string>
@@ -189,4 +189,21 @@
     <string name="label_reading_board">بيقرا الرقعة...</string>
     <string name="label_board_reads_ok">الرقعة اتقرأت صح — احفظ الأركان</string>
     <string name="label_board_not_readable">مش مقروء بالشكل ده — كبّر أو صغّر المستطيل لحد ما الخانات تنطبق</string>
+    <string name="msg_setup_frame_not_saved">مش قادر أحفظ إطار الإعداد. جرّب تاني.</string>
+    <string name="msg_templates_loaded">اتحمّلت القوالب المتعلّمة للثيم ده.</string>
+    <string name="msg_invalid_fen">ده مش FEN صحيح.</string>
+    <string name="msg_not_legal_position">مش وضع قانوني: %1$s</string>
+    <string name="msg_import_or_capture_first">استورد صورة أو ابدأ الالتقاط الأول.</string>
+    <string name="msg_templates_saved_check">اتحفظ %1$d قالب، والقراءة العكسية %2$d%% على الرقعة دي. راجع الرقعة المؤكدة بنفسك: الفحص مش بيفرّق بين قطعة غلط وقطعة صح.</string>
+    <string name="msg_templates_saved">اتحفظ %1$d قالب، والقراءة العكسية %2$d%% على الرقعة دي.</string>
+    <string name="msg_start_capture_board_first">شغّل الالتقاط واعرض رقعة الأول.</string>
+    <string name="msg_templates_cleared">اتمسحت قوالب القطع.</string>
+    <string name="msg_start_capture_start_first">شغّل الالتقاط واعرض وضع البداية الأول.</string>
+    <string name="msg_session_saved">الجلسة اتحفظت في السجل.</string>
+    <string name="msg_corners_cleared">أركان الرقعة اتمسحت — الكشف رجع تلقائي.</string>
+    <string name="templates_none_learned">مفيش قوالب متعلّمة لسه</string>
+    <string name="stored_moves_count">%1$d نقلة محفوظة</string>
+    <string name="label_analysing">جاري التحليل…</string>
+    <string name="label_engine_not_ready">المحرك مش جاهز: %1$s</string>
+    <string name="label_best_depth">أفضل نقلة: %1$s · عمق %2$d</string>
 </resources>

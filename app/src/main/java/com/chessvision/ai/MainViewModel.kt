@@ -139,7 +139,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 advanceGuide(1)
             } else {
                 guideFile.delete()
-                if (!saved) _message.value = "Could not save the setup frame"
+                if (!saved) _message.value = getApplication<Application>().getString(R.string.msg_setup_frame_not_saved)
             }
         }
     }
@@ -157,7 +157,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (container.loadTemplatesFor(theme)) {
                     bankThemeMismatch = false
-                    _message.value = "Loaded the templates taught for this board theme"
+                    _message.value = getApplication<Application>().getString(R.string.msg_templates_loaded)
                 } else {
                     bankThemeMismatch = true
                 }
@@ -209,12 +209,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun analyze(fen: String) {
         val board = Board.fromFen(fen)
         if (board == null) {
-            _message.value = "That is not a valid FEN"
+            _message.value = getApplication<Application>().getString(R.string.msg_invalid_fen)
             return
         }
         val check = PositionValidator.validate(board)
         if (!check.isLegal) {
-            _message.value = "Not a legal position: ${check.problems.firstOrNull() ?: "check the board"}"
+            _message.value = getApplication<Application>().getString(R.string.msg_not_legal_position, check.problems.firstOrNull() ?: "?" )
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
@@ -313,7 +313,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadFen(fen: String): Boolean {
         val board = Board.fromFen(fen)
         if (board == null) {
-            _message.value = "That is not a valid FEN"
+            _message.value = getApplication<Application>().getString(R.string.msg_invalid_fen)
             return false
         }
         setReviewBoard(board)
@@ -394,7 +394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun learnFromImportedBoard() {
         val importedBoard = _imported.value
         if (importedBoard == null) {
-            _message.value = "Import or capture a board first"
+            _message.value = getApplication<Application>().getString(R.string.msg_import_or_capture_first)
             return
         }
         val themeKey = themeKeyOf(importedBoard.result, importedBoard.image)
@@ -421,7 +421,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "CVLEARN",
                 "saved theme=$themeKey previous=${previousRead ?: "none"} new=$agreement learned=$learned",
             )
-            _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
+            _message.value = getApplication<Application>().getString(R.string.msg_templates_saved_check, learned, (agreement * 100).toInt())
         }
     }
 
@@ -430,7 +430,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val image = frame?.image
         val result = frame?.result
         if (image == null || result == null) {
-            _message.value = "Start capture and show a board first"
+            _message.value = getApplication<Application>().getString(R.string.msg_start_capture_board_first)
             return
         }
         val themeKey = themeKeyOf(result, image)
@@ -457,7 +457,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "CVLEARN",
                 "saved theme=$themeKey previous=${previousRead ?: "none"} new=$agreement learned=$learned",
             )
-            _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. " +
+            _message.value = getApplication<Application>().getString(R.string.msg_templates_saved, learned, (agreement * 100).toInt()) +
                 "Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
             if (learned > 0 && image === _guideImage.value) {
                 advanceGuide(3)
@@ -470,7 +470,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearTemplates() {
         container.templateBank.clear()
         container.persistTemplates()
-        _message.value = "Piece templates cleared"
+        _message.value = getApplication<Application>().getString(R.string.msg_templates_cleared)
     }
 
     /**
@@ -491,7 +491,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val image = frame?.image
         val result = frame?.result
         if (image == null || result == null) {
-            _message.value = "Start capture and show the starting position first"
+            _message.value = getApplication<Application>().getString(R.string.msg_start_capture_start_first)
             return
         }
         _reviewBoard.value = Board.startPosition()
@@ -504,7 +504,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun templateSummary(): String {
         val counts = container.templateBank.counts()
-        if (counts.isEmpty()) return "No templates learned yet"
+        if (counts.isEmpty()) return getApplication<Application>().getString(R.string.templates_none_learned)
         val learned = counts.entries.joinToString(", ") { "${it.key} x${it.value}" }
         val theme = container.loadedTheme.ifEmpty { "unset" }
         val warning = if (bankThemeMismatch) " (taught on another board theme)" else ""
@@ -559,7 +559,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-            withContext(Dispatchers.Main) { _message.value = "Session saved to history" }
+            withContext(Dispatchers.Main) { _message.value = getApplication<Application>().getString(R.string.msg_session_saved) }
         }
     }
 
@@ -646,7 +646,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearManualQuad() {
         container.settings.update { it.copy(manualQuad = "") }
-        _message.value = "Board corners cleared - detection is automatic again"
+        _message.value = getApplication<Application>().getString(R.string.msg_corners_cleared)
     }
 
     /** Teaches the recogniser from the board as it is on screen now. */
