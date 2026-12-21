@@ -27,7 +27,7 @@ import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.chess.Color as ChessColor
 import com.chessvision.ai.core.chess.Move
 import com.chessvision.ai.core.chess.Squares
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.chessvision.ai.ui.theme.ChessColors
 
@@ -57,14 +57,11 @@ fun ChessBoardView(
     Column(
         modifier = modifier
             .onGloballyPositioned { coordinates ->
-                // Screen coordinates, not composition coordinates: boundsInRoot starts under the status bar,
-                // so a screenshot (which includes it) measured 127 px off and every sampled cell landed on the
-                // page background instead of the board.
-                val origin = IntArray(2)
-                view.getLocationOnScreen(origin)
-                val p = coordinates.positionInWindow()
-                val l = origin[0] + p.x.toInt()
-                val t = origin[1] + p.y.toInt()
+                // positionOnScreen, not boundsInRoot plus a guessed window offset: the first attempt was 127 px
+                // off (status bar), the second added the window origin twice and was 124 px off the other way.
+                val origin = coordinates.positionOnScreen()
+                val l = origin.x.toInt()
+                val t = origin.y.toInt()
                 val key = "$l,$t,${l + coordinates.size.width},${t + coordinates.size.height}"
                 // Printed once per size: the evidence run reads it out of logcat and measures the pixels inside
                 // the board, so a colour that hides a piece is caught by measurement instead of by eye.
