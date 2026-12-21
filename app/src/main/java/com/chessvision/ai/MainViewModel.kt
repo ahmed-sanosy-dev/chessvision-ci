@@ -620,6 +620,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The quad the automatic detector suggests for this frame, or null when it finds no board. */
+    fun suggestQuad(image: LumaImage): com.chessvision.ai.core.vision.BoardQuad? =
+        com.chessvision.ai.core.vision.BoardDetector.detect(image)?.quad
+
+    /**
+     * Reads the board with corners the user is still dragging, for the live preview.
+     *
+     * Same two tries the save path uses (refined grid, then the corners as placed) minus the automatic
+     * detection, so the preview tells the user what their own rectangle does rather than silently
+     * substituting a detection result.
+     */
+    fun readForPreview(
+        image: LumaImage,
+        quad: com.chessvision.ai.core.vision.BoardQuad,
+    ): com.chessvision.ai.core.vision.RecognitionResult? {
+        val classifier = PieceClassifier(container.templateBank)
+        val refined = com.chessvision.ai.core.vision.BoardDetector.refineFrom(image, quad)
+        for (candidate in listOf(refined, quad)) {
+            val read = BoardReader.read(image, classifier, null, forcedQuad = candidate, requireGrid = false)
+            if (read != null) return read
+        }
+        return null
+    }
+
     fun clearManualQuad() {
         container.settings.update { it.copy(manualQuad = "") }
         _message.value = "Board corners cleared - detection is automatic again"

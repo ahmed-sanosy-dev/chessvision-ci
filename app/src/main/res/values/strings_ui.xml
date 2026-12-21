@@ -185,4 +185,8 @@
     <string name="first_run_step_5">If the reading is wrong, open "Corners" and set the four board corners: top left, top right, bottom right, bottom left, then "Save corners".</string>
     <string name="first_run_step_6">Once the reading works, the analysis appears on the Live tab. To analyse after the game, open "Review" and tap "Analyse position".</string>
     <string name="first_run_teach_warning">Teach while the game is at its start. Teaching a game in progress learns the wrong shapes.</string>
+    <string name="label_drag_board_frame">Drag the frame onto the board</string>
+    <string name="label_reading_board">Reading the board...</string>
+    <string name="label_board_reads_ok">The board reads correctly - save the corners</string>
+    <string name="label_board_not_readable">Not readable like this - resize the frame until the squares line up</string>
 </resources>

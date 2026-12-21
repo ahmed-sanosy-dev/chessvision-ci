@@ -185,4 +185,8 @@
     <string name="first_run_step_5">لو التعرّف غلط، افتح «الأركان» وحدّد أربع أركان الرقعة: فوق شمال، فوق يمين، تحت يمين، تحت شمال، وبعدين «حفظ الأركان».</string>
     <string name="first_run_step_6">بعد ما التعرّف يشتغل، التحليل بيظهر في «مباشر». ولو عايز تحليل بعد ما تخلص، افتح «مراجعة» ودوس «تحليل الوضع».</string>
     <string name="first_run_teach_warning">علّم واللعبة في وضع البداية. لو علّمت واللعبة في نصها، التعرّف هيتعلم شكل غلط.</string>
+    <string name="label_drag_board_frame">اسحب المستطيل وظبطه على الرقعة</string>
+    <string name="label_reading_board">بيقرا الرقعة...</string>
+    <string name="label_board_reads_ok">الرقعة اتقرأت صح — احفظ الأركان</string>
+    <string name="label_board_not_readable">مش مقروء بالشكل ده — كبّر أو صغّر المستطيل لحد ما الخانات تنطبق</string>
 </resources>
