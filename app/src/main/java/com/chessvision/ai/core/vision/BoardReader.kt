@@ -254,30 +254,23 @@ object BoardReader {
             kotlin.math.abs(snapped.centerY() - quad.centerY()),
         )
         if (moved >= cell / 2f) {
-            return null to "the corners are ${(moved / cell).toInt()} cells off the board's grid"
+            return null to "the corners are more than half a cell off the board's grid"
         }
+        // A learn needs the tighter limit: a bank built on a grid a quarter cell off verifies against itself
+        // and then reads 57/64 on the correct grid (measured with tools/ShiftLearn).
+        if (strictWhenNoFit && moved > cell / 8f) {
+            return null to "the corners are not on the board's grid"
+        }
+        // The lattice fit is used only to confirm, never to judge. Its phase is wrong by a whole cell on real
+        // boards: measured on real_app_start.png, a frame the detector reads correctly, the fit sits 0.99 cell
+        // from the detector's quad, and on the grey start screen it sits 1.02 cell from corners that read
+        // 64/64. So a disagreement means "unconfirmed", not "wrong corners".
         val fit = GridLines.find(image, snapped, strict = false).fit
-        if (fit == null) {
-            // With no lattice to compare against, the only evidence is how far the snap had to move. A learn
-            // needs the tighter limit because a bank learned on a shifted grid is wrong for every later frame;
-            // a read can live with the looser one, since the detector's own estimate is often a few pixels out
-            // and refusing it would refuse the app's main path (measured: RealAppReadTest produced nothing
-            // with the tighter limit).
-            val limit = if (strictWhenNoFit) cell / 8f else cell / 2f
-            return if (moved <= limit) snapped to "snapped, no lattice to check it against"
-            else null to "the corners are not on the board's grid and no grid could be fitted to check them"
-        }
-        val evenGaps = fit.gapCvX <= GridLines.MAX_GAP_CV && fit.gapCvY <= GridLines.MAX_GAP_CV
-        val offX = kotlin.math.abs(fit.quad.centerX() - snapped.centerX())
-        val offY = kotlin.math.abs(fit.quad.centerY() - snapped.centerY())
-        val agrees = evenGaps && offX < cell / 2f && offY < cell / 2f
-        if (agrees) return snapped to "snapped onto the board's grid"
-        // A read keeps the snapped quad and records why the lattice could not confirm it: the fitter is not
-        // reliable enough on a real app's board to refuse a read it used to make (measured: a frame that read
-        // before is refused by this check, so refusing here would break the app's main path). A learn refuses,
-        // because a bank built on a grid nobody can confirm is wrong for every later frame.
-        return if (strictWhenNoFit) null to "the corners are not on the board's grid"
-        else snapped to UNCONFIRMED_GRID
+        val confirmed = fit != null &&
+            fit.gapCvX <= GridLines.MAX_GAP_CV && fit.gapCvY <= GridLines.MAX_GAP_CV &&
+            kotlin.math.abs(fit.quad.centerX() - snapped.centerX()) < cell / 4f &&
+            kotlin.math.abs(fit.quad.centerY() - snapped.centerY()) < cell / 4f
+        return snapped to if (confirmed) "snapped onto the board's grid" else UNCONFIRMED_GRID
     }
 
     fun readOutcome(
