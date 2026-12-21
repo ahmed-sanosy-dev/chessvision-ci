@@ -52,6 +52,9 @@ launch_app() {
 }
 
 ensure_installed || true
+# The pixel gate reads the screenshot, so it needs Pillow on the runner.
+python3 -m pip install --quiet --disable-pip-version-check pillow >/dev/null 2>&1 || true
+
 # Contrast of every painted colour pair, measured rather than eyeballed: six black palette pieces shipped
 # invisible because their glyph was one shade off the chip behind them. Colours come from Theme.kt.
 if javac -d /tmp/contrast tools/ContrastTest.java >/dev/null 2>&1 && java -cp /tmp/contrast ContrastTest > artifacts/contrast.txt 2>&1; then
@@ -169,13 +172,21 @@ if launch_app; then
   # The analysis panel sits below the board and Compose only composes what is on screen, so the button is not
   # in the accessibility tree at all until the page is scrolled (measured: "no tappable node with text تحليل",
   # and the poll below then read the missing panel as "analysed"). Scroll it into view first.
-  for i in 1 2 3 4 5 6; do
+  # The section label "تحليل" can be visible at the very bottom edge while the button under it is still behind
+  # the navigation bar, and a tap there does nothing (measured: "tapped تحليل at 965,2110", no analysis).
+  # Scroll until the label resolves to a point that is actually on the page.
+  for i in 1 2 3 4 5 6 7 8; do
     adb shell uiautomator dump /sdcard/ui-pre.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui-pre.xml artifacts/ui-pre.xml >/dev/null 2>&1 || true
-    if grep -q 'text="تحليل"' artifacts/ui-pre.xml 2>/dev/null; then
-      break
+    POINT=$(python3 tools/ui_tap_point.py artifacts/ui-pre.xml "تحليل" 2>/dev/null) || true
+    if [ -n "$POINT" ]; then
+      PY=${POINT#* }
+      if [ "$PY" -gt 200 ] && [ "$PY" -lt 2100 ]; then
+        echo "analyse button at $POINT"
+        break
+      fi
     fi
-    adb shell input swipe 540 1700 540 900 300 || true
+    adb shell input swipe 540 1700 540 1000 300 || true
     sleep 1
   done
   adb exec-out screencap -p > artifacts/screen-3b2-pre-analysis.png || true
