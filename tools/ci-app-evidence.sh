@@ -146,7 +146,7 @@ if launch_app; then
   adb exec-out screencap -p > artifacts/screen-3b-review-imported.png || true
   # Measure the pieces as they are drawn: a colour pair list said PASS while eight white pieces were invisible
   # on the light squares, so the board is read out of this screenshot pixel by pixel.
-  BOARD_RECT=$(adb logcat -d -s CVBOARD 2>/dev/null | grep -o 'rect=[0-9,]*' | tail -1 | cut -d= -f2)
+  BOARD_RECT=$(adb logcat -d -s CVBOARD 2>/dev/null | grep -o 'rect=[0-9,]*' | cut -d= -f2 | paste -sd';' -)
   BOARD_FEN=$(grep -o 'text="[rnbqkpRNBQKP1-8/]* [wb] [^"]*"' artifacts/ui-review.xml 2>/dev/null | head -1 | sed 's/^text="//;s/"$//')
   if [ -n "$BOARD_RECT" ]; then
     echo "board rect from logcat: $BOARD_RECT"

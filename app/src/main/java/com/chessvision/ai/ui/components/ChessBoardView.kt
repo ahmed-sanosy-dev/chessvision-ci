@@ -27,7 +27,7 @@ import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.chess.Color as ChessColor
 import com.chessvision.ai.core.chess.Move
 import com.chessvision.ai.core.chess.Squares
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.chessvision.ai.ui.theme.ChessColors
 
@@ -52,12 +52,20 @@ fun ChessBoardView(
     // left and rank 1 drew rook-knight-bishop-king-queen, the mirror of the FEN's RNBQKBNR. The board's own
     // layout direction is therefore pinned to LTR, and only the surrounding text stays RTL.
     val lastLoggedRect = androidx.compose.runtime.remember { arrayOfNulls<String>(1) }
+    val view = androidx.compose.ui.platform.LocalView.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         modifier = modifier
             .onGloballyPositioned { coordinates ->
-                val r = coordinates.boundsInRoot()
-                val key = "${r.left.toInt()},${r.top.toInt()},${r.right.toInt()},${r.bottom.toInt()}"
+                // Screen coordinates, not composition coordinates: boundsInRoot starts under the status bar,
+                // so a screenshot (which includes it) measured 127 px off and every sampled cell landed on the
+                // page background instead of the board.
+                val origin = IntArray(2)
+                view.getLocationOnScreen(origin)
+                val p = coordinates.positionInWindow()
+                val l = origin[0] + p.x.toInt()
+                val t = origin[1] + p.y.toInt()
+                val key = "$l,$t,${l + coordinates.size.width},${t + coordinates.size.height}"
                 // Printed once per size: the evidence run reads it out of logcat and measures the pixels inside
                 // the board, so a colour that hides a piece is caught by measurement instead of by eye.
                 if (key != lastLoggedRect[0]) {
