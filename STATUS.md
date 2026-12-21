@@ -1534,3 +1534,18 @@ logged as `CVLEARN theme=… previous=… new=… learned=…`.
 labels them empty: no knight template, and the knights read as kings ("Black has 2 kings"). An illegal board
 returns no result at all, so `squaresNeedingReview` only ever helps a legal-but-unsure read, which these
 frames do not produce.
+
+## P0-6 on the emulator: the arrow layer makes the read fail outright (21 Dec, 03:13)
+Run 50703943445 (commit 6c983a0), ImportReadTest logcat, emulator 1080x2400:
+
+| step | result |
+|---|---|
+| import frame | 576x1280 |
+| cold read (synthetic bank only) | refused: "not a readable position: Black has 0 kings" |
+| taught from the confirmed board | 32 templates, agreement 1.0 |
+| import read | `rnb1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR` **64/64**, legal |
+| the same frame with the arrow and highlight layer drawn | **null read, 0/64** |
+
+So hiding the layer for the captured frame is not a precaution: with the layer on, the frame is not read at
+all. The only failures in that run are CaptureReadTest and EngineRunTest, both the known MediaProjection
+limit on this emulator (frame mean=0 for every frame); ImportReadTest passes.
