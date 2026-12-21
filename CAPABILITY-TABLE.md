@@ -16,6 +16,28 @@ working unless the row says proven yes.
 | 9 | Floating panel / arrow over the game (needs "Display over other apps") | **partly** | The permission is requested when capture starts (MainActivity.startCapture → ACTION_MANAGE_OVERLAY_PERMISSION) and the result is reported ("إذن الكارت العايم ممنوح" / "مطلوب"). Measured in run 50734306747: the system page showed ChessVision AI as "Not allowed", so the app's overlay cannot be drawn in a default install. Without the permission the button now says "الإذن مطلوب: اسمح بالعرض فوق التطبيقات" and opens the grant screen (commit after a816ca0). | No screenshot of the panel actually drawn over another app, because the emulator has no other app to draw over and the permission is not granted by default. Needs real-device verification. |
 | 10 | Honest degradation when capture delivers nothing | **yes** (by test) | The rule lives in CaptureHealth (blank below mean luma 6; warning after six blank frames while capture is active) and tools/CaptureHealthTest asserts it, 10 of 10, including "the measured real frame mean 88.2 is not blank" and "capture off never warns". The Live screen shows "الشاشة مش بتبعت صورة" with the reason and a button to the import route when the rule fires. | No screenshot of the panel: the emulator could not be photographed in the capturing state (four attempts, each failing on a different step of the automation, never on the app). Proven by test, not by still. |
 
+| 11 | First-run instruction on the Live tab (Arabic, numbered) | **yes** (by test) | The rule lives in FirstRunGuide (shown while capture is off, hidden once capture runs) and tools/FirstRunGuideTest asserts it, 27 of 27: four numbered steps, each present in both res/values/strings_ui.xml and res/values-ar/strings_ui.xml, the Arabic ones in Arabic script, the order (1 install, 2 teach from the start position, 3 open the chess app with the whole board visible, 4 start capture), and that the two files declare the same keys (no silent English fallback in an Arabic screen). The screen builds: `./gradlew :app:assembleDebug -Pabis=arm64-v8a` succeeds at the commit below. | No screenshot of the panel: the emulator jobs do not start at all (run 50789794742, all three jobs: "The job was not started because recent account payments have failed or your spending limit needs to be increased"). Proven by test and by compile, not by still. |
+
 Rows 2, 3 and 8 are the ones that depend on live capture, and they are the only reason the app cannot be
 called finished. Row 2's answer is the API 33 attempt; if that fails, the honest statement is "needs
 real-device verification", not "works" and not "broken".
+
+## The emulator matrix that is queued, and what each configuration would prove
+
+Run 50789794742 (commit 1812664) was the bounded matrix: three configurations, one run each, then stop. None
+of the three jobs started, because of the account's Actions billing block, not because of the workflow — the
+matrix expanded correctly (the three job names appear on the run page) and each job died before its first
+step. When Actions can run again this is one `workflow_dispatch` of `.github/workflows/emulator.yml`, with
+nothing left to rediscover:
+
+| Configuration | Emulator | What it would prove | What a blank result would mean |
+|---|---|---|---|
+| `gpu-swiftshader` | x86_64, API 34, google_apis, pixel_6, `-gpu swiftshader_indirect` | Whether CaptureReadTest can read a board when the GPU is emulated in software — the mode the app has never been measured under. | The blank frames are not a host-GPU artefact. |
+| `gpu-host` | x86_64, API 34, google_apis, pixel_6, `-gpu host` | Whether the default host GPU path is what hands over empty frames. This is the renderer the earlier all-black runs used implicitly. | The host renderer is not the wall either, which points at MediaProjection itself on this emulator. |
+| `gpu-swiftshader-arm64` | arm64-v8a, API 34, google_apis, pixel_6, `-gpu swiftshader_indirect` | Whether the wall is the x86_64 image rather than the GPU mode, and whether the arm64 APK behaves the same. | The ABI is not the wall; live capture then needs a real device, not another image. |
+
+Each configuration reports three numbers and nothing else: whether the frames are blank, the mean luma of the
+frames that arrived, and whether a board was read (correct squares out of 64). CaptureReadTest and
+EngineRunTest are the tests that decide it; ImportReadTest and RealAppReadTest pass in every run so far and
+are the control.
+

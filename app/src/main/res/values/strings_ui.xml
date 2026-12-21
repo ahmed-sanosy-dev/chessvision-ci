@@ -174,6 +174,12 @@
     <string name="teach_required_body">ChessVision cannot read this board until you teach it the piece design once. Put the board on the starting position and tap teach, or correct the board yourself and teach it from there.</string>
     <string name="teach_from_start">Teach from the start position</string>
     <string name="teach_by_correcting">Correct the board and teach</string>
+    <string name="first_run_title">First run? Do these steps in order</string>
+    <string name="first_run_step_1">Install the app and open it.</string>
+    <string name="first_run_step_2">On the Live tab, tap "Teach from the start position" once, with the same board theme you play on.</string>
+    <string name="first_run_step_3">Open the chess app and keep the whole board visible on the screen.</string>
+    <string name="first_run_step_4">Come back here, tap "Start screen capture", and allow the screen-capture permission.</string>
+    <string name="first_run_note">Teaching is once per board theme. If you change the piece set, teach again.</string>
     <string name="templates_taught">Pieces taught for this theme: %1$d templates</string>
     <string name="templates_not_taught">Pieces not taught yet - tap teach</string>
 </resources>
