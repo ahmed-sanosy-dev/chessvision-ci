@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.chessvision.ai.MainViewModel
 import com.chessvision.ai.core.chess.Color as ChessColor
 import com.chessvision.ai.core.chess.Piece
+import com.chessvision.ai.ui.scoreText
+import com.chessvision.ai.ui.validationSummary
 import com.chessvision.ai.core.chess.PieceType
 import com.chessvision.ai.ui.components.ChessBoardView
 import com.chessvision.ai.ui.components.Panel
@@ -180,7 +182,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = validation.summary,
+                    text = validationSummary(validation),
                     color = if (validation.isLegal) ChessColors.Mint else ChessColors.Danger,
                     fontSize = 12.sp,
                 )
@@ -194,7 +196,7 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.label_analysis))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    engine.score?.toText(board.sideToMove) ?: stringResource(R.string.label_not_analysed),
+                    scoreText(engine.score, board.sideToMove),
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                     color = ChessColors.TextPrimary,
                 )
@@ -253,7 +255,15 @@ private fun PaletteChip(piece: Piece, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .size(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) ChessColors.Mint.copy(alpha = 0.22f) else ChessColors.SurfaceHigh)
+            // A black glyph on the dark chip is invisible (measured on the emulator: the second palette row
+            // came out as six empty boxes), so the black pieces sit on a light square the way they do on a board.
+            .background(
+                when {
+                    selected -> ChessColors.Mint.copy(alpha = 0.22f)
+                    piece.color == ChessColor.BLACK -> ChessColors.BoardLight
+                    else -> ChessColors.SurfaceHigh
+                }
+            )
             .border(
                 1.dp,
                 if (selected) ChessColors.Mint else ChessColors.Outline,

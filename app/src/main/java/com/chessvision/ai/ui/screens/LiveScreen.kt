@@ -1,6 +1,7 @@
 package com.chessvision.ai.ui.screens
 
 import com.chessvision.ai.R
+import com.chessvision.ai.ui.validationSummary
 import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
@@ -274,7 +275,7 @@ fun LiveScreen(
                             color = ChessColors.Danger,
                         )
                         Text(
-                            check.problems.joinToString("; ").ifBlank { stringResource(R.string.label_board_unreadable) },
+                            validationSummary(check).ifBlank { stringResource(R.string.label_board_unreadable) },
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             color = ChessColors.TextSecondary,
                             modifier = Modifier.padding(top = 4.dp),
