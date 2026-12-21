@@ -275,10 +275,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _reviewBoard.value = imported.result.board
                 validation.value = PositionValidator.validate(imported.result.board)
                 val unsure = imported.result.squaresNeedingReview.size
-                _message.value = if (unsure == 0) {
-                    "Board recognised with ${(imported.result.confidence * 100).toInt()}% confidence"
-                } else {
-                    "Board recognised - $unsure squares need a look"
+                // A read whose corners could not be checked against the board's own grid is published, but
+                // never as if it were confirmed: the user is told to look at the corners when the numbers
+                // are wrong (the parent's rule, measured: such a read can be 54/64).
+                val cornersUnconfirmed = !imported.result.gridConfirmed
+                _message.value = when {
+                    cornersUnconfirmed ->
+                        "الأركان مش متأكدة — راجعها لو الأرقام غلط. القراءة اتعملت بـ${(imported.result.confidence * 100).toInt()}% ثقة"
+                    unsure == 0 -> "Board recognised with ${(imported.result.confidence * 100).toInt()}% confidence"
+                    else -> "Board recognised - $unsure squares need a look"
                 }
             }.onFailure { error ->
                 _message.value = error.message ?: "Import failed"
