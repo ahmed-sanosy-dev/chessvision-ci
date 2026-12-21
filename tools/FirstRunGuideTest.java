@@ -49,7 +49,7 @@ public class FirstRunGuideTest {
 
     public static void main(String[] args) throws Exception {
         // 1. The rule: on screen with capture off, gone once capture runs.
-        check(FirstRunGuide.STEP_COUNT == 4, "the guide has four numbered steps");
+        check(FirstRunGuide.STEP_COUNT == 6, "the guide has six numbered steps");
         check(FirstRunGuide.INSTANCE.shouldShow(false), "capture off: the guide is shown");
         check(!FirstRunGuide.INSTANCE.shouldShow(true), "capture running: the guide is not shown");
 
@@ -68,15 +68,23 @@ public class FirstRunGuideTest {
         }
         check(a.containsKey("first_run_title") && hasArabic(a.get("first_run_title")), "ar title is in Arabic script");
         check(a.containsKey("first_run_note") && hasArabic(a.get("first_run_note")), "ar note is in Arabic script");
+        check(a.containsKey("first_run_teach_warning") && hasArabic(a.get("first_run_teach_warning")), "ar teach warning is in Arabic script");
+        check(e.containsKey("first_run_teach_warning"), "en has the teach warning");
         check(e.containsKey("first_run_title") && e.containsKey("first_run_note"), "en has title and note");
 
         // 3. The order the reader sees: 1 install, 2 teach, 3 open the game, 4 start capture.
         String s2 = a.getOrDefault("first_run_step_2", "");
         String s3 = a.getOrDefault("first_run_step_3", "");
         String s4 = a.getOrDefault("first_run_step_4", "");
-        check(s2.contains("علّم"), "step 2 is the teaching step");
+        String s5 = a.getOrDefault("first_run_step_5", "");
+        // The teach card only exists while capture runs, so capture has to come first: a list that asks for
+        // teaching first asks for a button that is not on the screen (the defect this order fixes).
+        check(s2.contains("التقاط"), "step 2 starts capture");
         check(s3.contains("الشطرنج"), "step 3 opens the chess app");
-        check(s4.contains("التقاط"), "step 4 starts capture");
+        check(s4.contains("علّم من وضع البداية"), "step 4 is the teaching step");
+        check(s5.contains("الأركان"), "step 5 is the manual corner calibration");
+        check(a.getOrDefault("first_run_step_6", "").contains("تحليل"), "step 6 is where the analysis shows up");
+        check(a.getOrDefault("first_run_teach_warning", "").contains("وضع البداية"), "the card warns to teach at the start position");
         check(a.getOrDefault("first_run_step_1", "").contains("ثبّت"), "step 1 is the install step");
 
         // 4. The two resource files name the same keys (a missing translation would fall back to English

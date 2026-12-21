@@ -14,11 +14,15 @@ package com.chessvision.ai.core.guide
 object FirstRunGuide {
 
     /** Numbered steps. Each one has a matching first_run_step_N string in both resource files. */
-    const val STEP_COUNT = 4
+    const val STEP_COUNT = 6
 
     /**
      * Shown only while capture is off: once capture runs, the Live tab has real state to show and a
      * first-run list above it would push the board off the screen.
+     *
+     * The order is capture first, teaching second, because the teach card only exists while capture is
+     * running (LiveScreen shows it under `capture.active && !taught`). The first version of this list put
+     * teaching before capture, which asked the user to press a button that was not on the screen.
      */
     fun shouldShow(captureActive: Boolean): Boolean = !captureActive
 }
