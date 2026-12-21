@@ -218,6 +218,16 @@ object BoardReader {
         // never checks it. A grid a quarter cell off still learns and verifies perfectly against itself
         // (measured: agreement 1.000 on the shifted grid, then 57/64 once the same frame is read on the
         // correct one), so the corners are checked against the board's own lines before anything is learned.
+        // Everything downstream has to use the snapped grid, and a corner that the snap had to move far is
+        // not a corner on this board: measured on the grey start screen, the placed quad sat 59.5 px (1.02
+        // cells) off the board's own lattice, and learning there produced templates that read a different
+        // board filed under the same key at 0/64.
+        if (Tuning.float("cv.snapCorners", 2f) > 0f) {
+            val movedX = kotlin.math.abs(snapped.centerX() - quad.centerX())
+            val movedY = kotlin.math.abs(snapped.centerY() - quad.centerY())
+            val cellSize = snapped.sideEstimate / 8f
+            if (movedX > cellSize / 8f || movedY > cellSize / 8f) return 0 to 0f
+        }
         val fitted = GridLines.find(image, snapped, strict = false).fit?.quad
         if (fitted != null) {
             val cell = snapped.sideEstimate / 8f

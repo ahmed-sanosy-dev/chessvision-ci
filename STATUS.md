@@ -1549,3 +1549,29 @@ Run 50703943445 (commit 6c983a0), ImportReadTest logcat, emulator 1080x2400:
 So hiding the layer for the captured frame is not a precaution: with the layer on, the frame is not read at
 all. The only failures in that run are CaptureReadTest and EngineRunTest, both the known MediaProjection
 limit on this emulator (frame mean=0 for every frame); ImportReadTest passes.
+
+## P0-3: the corners are measured, not trusted (21 Dec, 03:45)
+`tools/GridFit` fits the board's own lattice to each frame and reports how far the placed quad is from it:
+
+| frame | given quad | fitted grid | centre off | in cells |
+|---|---|---|---|---|
+| grey `image-279a0b40.jpg` | 54,223 side 467 | 286.9,397.0 side 471.2 | 0.6, 59.5 px | 0.010, **1.019** |
+| brown `image-15676af0.jpg` | 8-corner quad | 542.3,561.1 side 1072.0 | 1.8, 2.8 px | 0.014, 0.021 |
+| flat `s_6-d9b0ec1a.png` | 54,223 side 467 | no fit | - | - |
+| v2_100 | 1,382 side 574 | no fit | - | - |
+
+So the grey frame's hand-placed corners are a whole cell off the board's real grid. Refusing to learn on it is
+correct, and it explains why its bank used to drop another board filed under the same key from 64/64 to 0/64:
+its templates were cut from the wrong cells.
+
+`tools/ShiftLearn` on v2_100, teaching from a grid shifted by a fraction of a cell, before and after the check
+that the snap may not move a corner by more than an eighth of a cell:
+
+| shift | before | after |
+|---|---|---|
+| 0 | learns 32, agreement 1.000, 64/64 on the correct grid | same |
+| 25% of a cell (18 px) | learns 32, agreement 1.000, then **57/64** | **refused**, 0 templates |
+| 50% (36 px) | learns 32, agreement 1.000, then 0/64 | **refused** |
+
+The flat and brown boards still teach 32 templates at agreement 1.000, so the check is not refusing good
+frames.
