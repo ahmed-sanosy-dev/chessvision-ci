@@ -217,4 +217,19 @@
     <string name="msg_learn_not_saved_worse">Not saved: this board theme already has templates that read it better (%1$d%% against %2$d%%).</string>
     <string name="msg_templates_check_note">Check the confirmed board itself: the check cannot tell a wrong piece from a right one.</string>
     <string name="history_review_title">Review %1$s</string>
+    <string name="position_legal">Position is legal</string>
+    <string name="issue_white_kings">White has %1$d kings</string>
+    <string name="issue_black_kings">Black has %1$d kings</string>
+    <string name="issue_pawns_over">%1$s has %2$d pawns</string>
+    <string name="issue_pieces_over">%1$s has %2$d pieces</string>
+    <string name="issue_promoted_over">%1$s has too many promoted pieces</string>
+    <string name="issue_pawn_on_back_rank">%1$s pawn on %2$s</string>
+    <string name="issue_kings_adjacent">Kings are adjacent</string>
+    <string name="issue_wrong_side_in_check">%1$s is in check but it is %2$s turn</string>
+    <string name="issue_en_passant_unusual">En passant square %1$s looks unusual</string>
+    <string name="issue_insufficient_material">Insufficient material to mate</string>
+    <string name="color_white">White</string>
+    <string name="color_black">Black</string>
+    <string name="score_mate">Mate in %1$d for %2$s</string>
+    <string name="score_none">-</string>
 </resources>

@@ -217,4 +217,19 @@
     <string name="msg_learn_not_saved_worse">مش هيتحفظ: الثيم ده عنده قوالب بتقراه أحسن (%1$d%% مقابل %2$d%%).</string>
     <string name="msg_templates_check_note">راجع الرقعة المؤكدة بنفسك: الفحص مش بيفرّق بين قطعة غلط وقطعة صح.</string>
     <string name="history_review_title">مراجعة %1$s</string>
+    <string name="position_legal">الوضع قانوني</string>
+    <string name="issue_white_kings">الأبيض عنده %1$d ملك</string>
+    <string name="issue_black_kings">الأسود عنده %1$d ملك</string>
+    <string name="issue_pawns_over">%1$s عنده %2$d بيادق</string>
+    <string name="issue_pieces_over">%1$s عنده %2$d قطعة</string>
+    <string name="issue_promoted_over">%1$s عنده قطع مرقّاة أكتر من المسموح</string>
+    <string name="issue_pawn_on_back_rank">بيدق %1$s واقف على %2$s</string>
+    <string name="issue_kings_adjacent">الملكان جنب بعض</string>
+    <string name="issue_wrong_side_in_check">%1$s في كش ودور %2$s</string>
+    <string name="issue_en_passant_unusual">مربع الأخذ للتجاوز %1$s غريب</string>
+    <string name="issue_insufficient_material">مش فاضل قطع كفاية للوصول لمات</string>
+    <string name="color_white">الأبيض</string>
+    <string name="color_black">الأسود</string>
+    <string name="score_mate">مات في %1$d نقلة — الفوز لـ%2$s</string>
+    <string name="score_none">-</string>
 </resources>

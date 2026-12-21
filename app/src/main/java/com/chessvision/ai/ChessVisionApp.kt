@@ -134,6 +134,20 @@ class ChessVisionApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    /**
+     * The app is Arabic-first everywhere, not only inside the Activity. MainActivity wraps its own base
+     * context, which covers Compose, but the ViewModel reads its messages from the application context and
+     * that one was still on the device locale: on an English-locale phone the snackbars came out English while
+     * the screens were Arabic (measured on the emulator: "No templates learned yet" under Arabic labels).
+     */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val locale = java.util.Locale("ar", "EG")
+        val config = android.content.res.Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
