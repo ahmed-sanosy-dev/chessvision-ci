@@ -64,6 +64,12 @@ object BoardDetector {
     /** A luma step of this size across the border counts as a full border (typical board/background edge). */
     private const val BORDER_REFERENCE = 40f
 
+    /** How much a candidate's share of the frame counts when choosing between refined candidates. */
+    private const val SIZE_WEIGHT = 0.25f
+
+    /** How many per-size candidates are refined; the scan keeps one per size, this bounds the work. */
+    private const val MAX_CANDIDATES = 10
+
 
     private const val WORK_MAX_SIDE = 900
 
@@ -98,11 +104,6 @@ object BoardDetector {
         if (minSide < 40) return null
         val integral = IntegralImage.of(image)
 
-        var bestScore = 0f
-        var bestQuad: BoardQuad? = null
-        var bestLight = 0f
-        var bestDark = 0f
-
         val sizes = ArrayList<Float>()
         // Small boards are common: a 272 px board on a 1080 px wide screen is 25% of the short
         // edge, and a board drawn inside a chat bubble can be smaller still.
@@ -115,44 +116,74 @@ object BoardDetector {
         // candidate in its own right rather than something the geometric ramp might skip past.
         sizes.add(minSide.toFloat())
 
+        // Keep the best candidate at each size, not only the single best overall. Measured on a real phone
+        // frame: a 74 px patch of the app's own buttons scored 0.72, while the 485 px board scored lower
+        // because its pieces break the cell alternation. Taking only the global best threw the board away
+        // before anything refined it.
+        val perSize = ArrayList<Cand>()
         for (side in sizes) {
             val step = max(2f, side / 14f)
+            var bestHere: Cand? = null
             var y = 0f
             while (y + side <= image.height) {
                 var x = 0f
                 while (x + side <= image.width) {
-                    val cell = side / 8f
-                    if (cell >= 3f) {
+                    if (side / 8f >= 3f) {
                         val scored = scoreSquare(integral, x, y, side)
-                        if (scored != null && scored.first > bestScore) {
-                            bestScore = scored.first
-                            bestQuad = BoardQuad.square(x, y, side)
-                            bestLight = scored.second
-                            bestDark = scored.third
+                        if (scored != null && scored.second - scored.third >= 12f &&
+                            (bestHere == null || scored.first > bestHere.score)
+                        ) {
+                            bestHere = Cand(scored.first, BoardQuad.square(x, y, side), scored.second, scored.third)
                         }
                     }
                     x += step
                 }
                 y += step
             }
+            if (bestHere != null) perSize.add(bestHere)
         }
-        val quad = bestQuad ?: return null
+        if (perSize.isEmpty()) return null
 
-        // The coarse pass samples sizes on a x1.08 ramp and positions on a side/14 grid, so a board can sit
-        // a third of a cell away from every sample: on a real phone frame a 485 px board at (45, 218) was
-        // never sampled (nearest 470 at x = 34 or 67) and the whole frame came back "no board", while the
-        // same frame read 64/64 once its corners were given. So the winner is refined locally.
-        //
-        // The quad's own border is part of the score because a checkerboard repeats every cell: a quad
-        // shifted by one whole cell scores exactly as well as the right one, and only the step across the
-        // border separates them (measured on a wide crop: 0.9 cell off, then "White has 0 kings").
-        var refined = quad
-        var refinedScore = bestScore + BORDER_WEIGHT * boundaryStep(integral, quad.x0, quad.y0, quad.sideEstimate)
-        var refinedLight = bestLight
-        var refinedDark = bestDark
-        // The coarse winner can be a third of a cell off in position, so the walk starts a half cell wide
-        // and halves until it is below a pixel.
-        var step = max(1f, quad.sideEstimate / 16f)
+        // Each shortlisted candidate is walked to its local best, then judged with the quad's own border and
+        // a size prior: a board that fills a large part of the frame beats a small patch that happens to
+        // alternate, which is what a screen's own buttons and rows do.
+        var best: BoardDetection? = null
+        var bestTotal = -1f
+        for (c in perSize.sortedByDescending { it.score }.take(MAX_CANDIDATES)) {
+            val refined = refine(integral, image, c)
+            val border = boundaryStep(integral, refined.quad.x0, refined.quad.y0, refined.quad.sideEstimate)
+            val total = refined.score + BORDER_WEIGHT * border + SIZE_WEIGHT * (refined.quad.sideEstimate / minSide)
+            if (Tuning.flag("cv.debug")) {
+                System.err.println("DBGDET cand side=" + c.quad.sideEstimate + " at " + c.quad.x0 + "," + c.quad.y0 +
+                    " -> refined " + refined.quad.x0 + "," + refined.quad.y0 + " side=" + refined.quad.sideEstimate +
+                    " cell=" + refined.score + " border=" + border + " total=" + total)
+            }
+            if (refined.score >= 0.30f && total > bestTotal) {
+                bestTotal = total
+                best = BoardDetection(refined.quad, total, refined.light, refined.dark)
+            }
+        }
+        return best
+    }
+
+    private class Cand(val score: Float, val quad: BoardQuad, val light: Float, val dark: Float)
+
+    private class Refined(val quad: BoardQuad, val score: Float, val light: Float, val dark: Float)
+
+    /**
+     * Walks a coarse candidate to its local best, halving the step each pass.
+     *
+     * The objective is the cell score plus the quad's own border, not the cell score alone: a checkerboard
+     * repeats every cell, so the cell score alone is flat across a one-cell shift and the climb stops on
+     * whichever phase it started from (measured: the 485 px board on a real phone frame settled at
+     * (62.6, 179.3), 0.6 of a cell away from its true (45, 218)).
+     */
+    private fun refine(integral: IntegralImage, image: LumaImage, start: Cand): Refined {
+        var quad = start.quad
+        var score = start.score + BORDER_WEIGHT * boundaryStep(integral, start.quad.x0, start.quad.y0, start.quad.sideEstimate)
+        var light = start.light
+        var dark = start.dark
+        var step = max(1f, start.quad.sideEstimate / 16f)
         while (step >= 0.5f) {
             var improved = true
             while (improved) {
@@ -161,18 +192,18 @@ object BoardDetector {
                     for (dy in floatArrayOf(-step, 0f, step)) {
                         for (ds in floatArrayOf(-step, 0f, step)) {
                             if (dx == 0f && dy == 0f && ds == 0f) continue
-                            val nx = refined.x0 + dx
-                            val ny = refined.y0 + dy
-                            val ns = refined.sideEstimate + ds
+                            val nx = quad.x0 + dx
+                            val ny = quad.y0 + dy
+                            val ns = quad.sideEstimate + ds
                             if (nx < 0f || ny < 0f || nx + ns > image.width || ny + ns > image.height) continue
                             if (ns / 8f < 3f) continue
                             val scored = scoreSquare(integral, nx, ny, ns) ?: continue
-                            val total = scored.first + BORDER_WEIGHT * boundaryStep(integral, nx, ny, ns)
-                            if (total > refinedScore + 1e-4f) {
-                                refinedScore = total
-                                refined = BoardQuad.square(nx, ny, ns)
-                                refinedLight = scored.second
-                                refinedDark = scored.third
+                            val objective = scored.first + BORDER_WEIGHT * boundaryStep(integral, nx, ny, ns)
+                            if (objective > score + 1e-4f) {
+                                score = objective
+                                quad = BoardQuad.square(nx, ny, ns)
+                                light = scored.second
+                                dark = scored.third
                                 improved = true
                             }
                         }
@@ -181,11 +212,8 @@ object BoardDetector {
             }
             step /= 2f
         }
-        // The floor is applied to the refined score, not the coarse one: a board that the coarse grid only
-        // grazed can still be found by the refinement, and that was the whole point of adding it.
-        val cellScore = refinedScore - BORDER_WEIGHT * boundaryStep(integral, refined.x0, refined.y0, refined.sideEstimate)
-        if (cellScore < 0.30f) return null
-        return BoardDetection(refined, refinedScore, refinedLight, refinedDark)
+        val cellScore = score - BORDER_WEIGHT * boundaryStep(integral, quad.x0, quad.y0, quad.sideEstimate)
+        return Refined(quad, cellScore, light, dark)
     }
 
     /**
