@@ -435,7 +435,12 @@ object BoardReader {
             }
         }
         val withTurn = continued.copy(sideToMove = PositionValidator.inferSideToMove(continued))
-        val review = readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) }
+        // A square the classifier could not name is dropped from the board by buildBoard (a Board has no
+        // "unknown" piece), so it must at least be reported: silently dropping it turned an unreadable
+        // piece into an empty square and the app then said "White has 0 kings" with no hint why (P0-5).
+        val unnamed = readings.filter { it.occupied && it.type == null }.map { squareFor(it.square, bestRotation) }
+        val review = (readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) } + unnamed)
+            .distinct()
         return RecognitionResult(
             board = withTurn,
             quad = quad,
