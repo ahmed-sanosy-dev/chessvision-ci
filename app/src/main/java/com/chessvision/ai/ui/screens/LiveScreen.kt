@@ -78,7 +78,49 @@ fun LiveScreen(
             if (capture.active) Badge(stringResource(R.string.label_capturing), ChessColors.Mint) else Badge(stringResource(R.string.label_idle), ChessColors.TextSecondary)
         }
 
+        Spacer(Modifier.height(6.dp))
+        // Always visible: whether the reader has been taught the pieces of the board it is looking at.
+        Text(
+            if (vm.templatesTaught) stringResource(R.string.templates_taught, vm.templateCount())
+            else stringResource(R.string.templates_not_taught),
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = if (vm.templatesTaught) ChessColors.Mint else ChessColors.Amber,
+        )
+
         Spacer(Modifier.height(12.dp))
+
+        // First run on a board theme the app has never been taught. Measured on the device and on the JVM:
+        // with only the built-in templates the reader returns nothing for a real game frame ("Black has 0
+        // kings"), so the honest thing to show is that it cannot read this board yet and what to do about it,
+        // instead of an empty FEN and a "not analysed" line.
+        val taught = vm.templatesTaught
+        if (capture.active && !taught) {
+            Panel(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        stringResource(R.string.teach_required_title),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        color = ChessColors.Amber,
+                    )
+                    Text(
+                        stringResource(R.string.teach_required_body),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = ChessColors.TextSecondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { vm.learnFromStartPosition() }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.teach_from_start), maxLines = 2)
+                        }
+                        OutlinedButton(onClick = onOpenReview, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.teach_by_correcting), maxLines = 2)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         if (!capture.active) {
             Panel(modifier = Modifier.fillMaxWidth()) {

@@ -381,6 +381,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = "Piece templates cleared"
     }
 
+    /**
+     * True when the reader has templates for the board it is looking at.
+     *
+     * Measured on the device and on the JVM: with only the built-in templates the reader returns nothing for
+     * a real game frame, so an empty bank means the app cannot read this board at all, and the Live screen
+     * says so instead of showing an empty FEN.
+     */
+    val templatesTaught: Boolean get() = container.templateBank.size > 0
+
+    /** How many piece templates the reader holds for the current theme. */
+    fun templateCount(): Int = container.templateBank.size
+
+    /** Teaches the recogniser from the start position of a board already on screen. */
+    fun learnFromStartPosition() {
+        val frame = calibratedLive ?: visionState.calibrationFrames.latestBoard()
+        val image = frame?.image
+        val result = frame?.result
+        if (image == null || result == null) {
+            _message.value = "Start capture and show the starting position first"
+            return
+        }
+        _reviewBoard.value = Board.startPosition()
+        learnFromLiveFrame()
+    }
+
     /** True when the bank in the reader was taught on a different board theme. */
     var bankThemeMismatch: Boolean = false
         private set
