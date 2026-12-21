@@ -83,6 +83,12 @@ if launch_app; then
     sleep 3
   }
   tap_text "فهمت" || true
+  # Analysis only runs in training/review mode (the app's own guard, and the reason a review screen can show
+  # "not analysed" with the analyse button present). Turn training on for the session before asking the engine.
+  tap_text "تشغيل التدريب" || true
+  sleep 2
+  tap_text "فهمت" || true
+  sleep 1
   # Live: the status line "pieces learned for this theme" lives here.
   tap_text "مباشر" || true
   # The start button only exists on the Live screen, so capture is started here, after that tab is open.
