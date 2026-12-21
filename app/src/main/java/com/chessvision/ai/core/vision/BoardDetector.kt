@@ -166,6 +166,21 @@ object BoardDetector {
         return best
     }
 
+    /**
+     * Settles a quad the user placed by hand onto the board's own grid.
+     *
+     * A finger lands wherever it lands: measured on a real phone frame, taps displaced by 10-20 px still read
+     * 64/64 with the reader's own alignment, but two of nine displacements did not. The same objective the
+     * automatic search uses (cell score plus the quad's own border) walks the hand-placed quad to the board's
+     * lines, so the corners that get saved are the board's, not the finger's.
+     */
+    fun refineFrom(image: LumaImage, quad: BoardQuad): BoardQuad {
+        val integral = IntegralImage.of(image)
+        val scored = scoreSquare(integral, quad.x0, quad.y0, quad.sideEstimate)
+            ?: return quad
+        return refine(integral, image, Cand(scored.first, quad, scored.second, scored.third)).quad
+    }
+
     private class Cand(val score: Float, val quad: BoardQuad, val light: Float, val dark: Float)
 
     private class Refined(val quad: BoardQuad, val score: Float, val light: Float, val dark: Float)
