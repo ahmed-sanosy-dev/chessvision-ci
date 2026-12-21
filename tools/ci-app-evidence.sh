@@ -88,6 +88,11 @@ if launch_app; then
   # The start button only exists on the Live screen, so capture is started here, after that tab is open.
   # Start capture so the blank-frame panel is actually exercised. The consent dialog's wording varies by
   # platform version, so the same labels CaptureReadTest uses are tried in turn, polling for up to 20 s.
+  # Starting capture first opens the overlay permission screen when that permission is missing, which is what
+  # left run 50737106781 sitting on "Display over other apps" instead of the projection dialog. The
+  # instrumented test grants it the same way, so the evidence path does too.
+  adb shell appops set com.chessvision.ai.debug SYSTEM_ALERT_WINDOW allow || true
+  sleep 1
   tap_text "ابدأ التقاط الشاشة" || true
   # Only the MediaProjection dialog's own labels are tapped. A generic "Allow" matched the system settings
   # list instead and left the run on the "Display over other apps" page (measured: screen-3a-capturing.png in
