@@ -176,10 +176,13 @@
     <string name="teach_by_correcting">صحّح الرقعة وعلّمني</string>
     <string name="first_run_title">أول مرة؟ اعمل الخطوات دي بالترتيب</string>
     <string name="first_run_step_1">ثبّت التطبيق وافتحه.</string>
-    <string name="first_run_step_2">من تبويب «مباشر» دوس «علّم من وضع البداية» مرة واحدة، وبنفس شكل الرقعة اللي هتلعب بيها.</string>
-    <string name="first_run_step_3">افتح تطبيق الشطرنج وخلّي الرقعة كاملة واضحة في الشاشة.</string>
-    <string name="first_run_step_4">ارجع هنا ودوس «ابدأ التقاط الشاشة» ووافق على إذن التصوير.</string>
+    <string name="first_run_step_2">من تبويب «مباشر» دوس «ابدأ التقاط الشاشة» ووافق على إذن التصوير. لو ظهر زر «الإذن مطلوب: اسمح بالعرض فوق التطبيقات» دوسه واسمح.</string>
+    <string name="first_run_step_3">افتح تطبيق الشطرنج، ابدأ لعبة جديدة بنفس شكل الرقعة، وخلّي الرقعة كاملة واضحة في الشاشة.</string>
+    <string name="first_run_step_4">ارجع هنا ودوس «علّم من وضع البداية».</string>
     <string name="first_run_note">التعليم مرة واحدة لكل شكل رقعة. لو غيّرت شكل القطع، علّم تاني.</string>
     <string name="templates_taught">القطع المتعلّمة للثيم ده: %1$d قالب</string>
     <string name="templates_not_taught">القطع مش متعلّمة — دوس علّم</string>
+    <string name="first_run_step_5">لو التعرّف غلط، افتح «الأركان» وحدّد أربع أركان الرقعة: فوق شمال، فوق يمين، تحت يمين، تحت شمال، وبعدين «حفظ الأركان».</string>
+    <string name="first_run_step_6">بعد ما التعرّف يشتغل، التحليل بيظهر في «مباشر». ولو عايز تحليل بعد ما تخلص، افتح «مراجعة» ودوس «تحليل الوضع».</string>
+    <string name="first_run_teach_warning">علّم واللعبة في وضع البداية. لو علّمت واللعبة في نصها، التعرّف هيتعلم شكل غلط.</string>
 </resources>

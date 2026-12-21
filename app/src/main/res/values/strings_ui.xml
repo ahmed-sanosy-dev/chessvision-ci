@@ -176,10 +176,13 @@
     <string name="teach_by_correcting">Correct the board and teach</string>
     <string name="first_run_title">First run? Do these steps in order</string>
     <string name="first_run_step_1">Install the app and open it.</string>
-    <string name="first_run_step_2">On the Live tab, tap "Teach from the start position" once, with the same board theme you play on.</string>
-    <string name="first_run_step_3">Open the chess app and keep the whole board visible on the screen.</string>
-    <string name="first_run_step_4">Come back here, tap "Start screen capture", and allow the screen-capture permission.</string>
+    <string name="first_run_step_2">On the Live tab, tap "Start screen capture" and allow the screen-capture permission. If a button says the overlay permission is needed, tap it and allow that too.</string>
+    <string name="first_run_step_3">Open the chess app, start a new game with the same board theme, and keep the whole board visible.</string>
+    <string name="first_run_step_4">Come back here and tap "Teach from the start position".</string>
     <string name="first_run_note">Teaching is once per board theme. If you change the piece set, teach again.</string>
     <string name="templates_taught">Pieces taught for this theme: %1$d templates</string>
     <string name="templates_not_taught">Pieces not taught yet - tap teach</string>
+    <string name="first_run_step_5">If the reading is wrong, open "Corners" and set the four board corners: top left, top right, bottom right, bottom left, then "Save corners".</string>
+    <string name="first_run_step_6">Once the reading works, the analysis appears on the Live tab. To analyse after the game, open "Review" and tap "Analyse position".</string>
+    <string name="first_run_teach_warning">Teach while the game is at its start. Teaching a game in progress learns the wrong shapes.</string>
 </resources>

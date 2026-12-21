@@ -200,6 +200,12 @@ fun LiveScreen(
                             }
                         }
                         Text(
+                            stringResource(R.string.first_run_teach_warning),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = ChessColors.Amber,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Text(
                             stringResource(R.string.first_run_note),
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                             color = ChessColors.TextSecondary,
@@ -396,5 +402,7 @@ private fun firstRunStep(step: Int): Int = when (step) {
     1 -> R.string.first_run_step_1
     2 -> R.string.first_run_step_2
     3 -> R.string.first_run_step_3
-    else -> R.string.first_run_step_4
+    4 -> R.string.first_run_step_4
+    5 -> R.string.first_run_step_5
+    else -> R.string.first_run_step_6
 }
