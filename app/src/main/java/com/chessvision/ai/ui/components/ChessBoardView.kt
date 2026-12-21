@@ -27,6 +27,8 @@ import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.chess.Color as ChessColor
 import com.chessvision.ai.core.chess.Move
 import com.chessvision.ai.core.chess.Squares
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.chessvision.ai.ui.theme.ChessColors
 
 /**
@@ -49,9 +51,20 @@ fun ChessBoardView(
     // Arabic. Measured on the emulator (run 50719974253): with the RTL layout the files came out h..a from the
     // left and rank 1 drew rook-knight-bishop-king-queen, the mirror of the FEN's RNBQKBNR. The board's own
     // layout direction is therefore pinned to LTR, and only the surrounding text stays RTL.
+    val lastLoggedRect = androidx.compose.runtime.remember { arrayOfNulls<String>(1) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         modifier = modifier
+            .onGloballyPositioned { coordinates ->
+                val r = coordinates.boundsInRoot()
+                val key = "${r.left.toInt()},${r.top.toInt()},${r.right.toInt()},${r.bottom.toInt()}"
+                // Printed once per size: the evidence run reads it out of logcat and measures the pixels inside
+                // the board, so a colour that hides a piece is caught by measurement instead of by eye.
+                if (key != lastLoggedRect[0]) {
+                    lastLoggedRect[0] = key
+                    android.util.Log.i("CVBOARD", "rect=$key")
+                }
+            }
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .border(1.dp, ChessColors.Outline, RoundedCornerShape(12.dp)),
@@ -87,13 +100,26 @@ fun ChessBoardView(
                     ) {
                         val piece = board.pieceAt(square)
                         if (piece != null) {
-                            Text(
-                                text = piece.glyph,
+                            val white = piece.color == ChessColor.WHITE
+                            // A white glyph on the light square is 1.12:1 against it - eight of the sixteen
+                            // starting pieces were invisible. The glyph keeps its real colour and gets an
+                            // outline in the opposite one, so it reads on any square without pretending to be
+                            // the other colour.
+                            val outline = if (white) ChessColors.PieceOutlineDark else ChessColors.PieceOutlineLight
+                            val fill = if (white) ChessColors.WhitePiece else ChessColors.BlackPiece
+                            val glyphStyle = androidx.compose.ui.text.TextStyle(
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.Normal,
                                 textAlign = TextAlign.Center,
-                                color = if (piece.color == ChessColor.WHITE) ChessColors.WhitePiece else ChessColors.BlackPiece,
                             )
+                            Text(
+                                text = piece.glyph,
+                                style = glyphStyle.copy(
+                                    color = outline,
+                                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f),
+                                ),
+                            )
+                            Text(text = piece.glyph, style = glyphStyle.copy(color = fill))
                         }
                         if (needsReview) {
                             Box(

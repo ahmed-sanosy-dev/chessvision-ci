@@ -51,6 +51,13 @@ public class ContrastTest {
             // pair that shipped invisible (ratio 1.01), so it is deliberately not in this list: if someone puts
             // the black glyph back on the dark chip, this test says nothing and the screenshot does.
             {"WhitePiece", "SurfaceHigh", 3.0, "white piece in the piece palette"},
+            // A white glyph on a light square is 1.12:1 by design - the piece must stay white - so the ring
+            // around it carries the contrast. These four pairs are what makes that work, and the pixel check in
+            // tools/BoardContrast.py verifies the drawn result.
+            {"PieceOutlineDark", "WhitePiece", 3.0, "outline around a white piece"},
+            {"PieceOutlineDark", "BoardLight", 3.0, "outline of a white piece on a light square"},
+            {"PieceOutlineLight", "BlackPiece", 3.0, "outline around a black piece"},
+            {"PieceOutlineLight", "BoardDark", 3.0, "outline of a black piece on a dark square"},
             {"TextPrimary", "Surface", 4.5, "body text on a panel"},
             {"TextPrimary", "Ink", 4.5, "body text on the page"},
             {"TextSecondary", "Surface", 4.5, "secondary text on a panel"},
