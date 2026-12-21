@@ -21,6 +21,7 @@ from PIL import Image
 
 MIN_RATIO = 3.0
 MIN_STROKE_PX = 2
+MIN_FILL_COVER = 0.5
 TOLERANCE = 70.0
 
 
@@ -157,9 +158,12 @@ def main():
                 runs.sort()
                 stroke = runs[len(runs) // 2] if runs else 0
 
+            # How much of the drawn glyph is still the piece itself: a ring that swallows the fill turns a
+            # white piece into a dark outline and the board reads as the wrong colour.
+            cover = len(fill_px) / float(len(fill_px) + len(outline_px)) if outline_px else 1.0
             fill_ok = fill_ratio >= MIN_RATIO
             ring_ok = outline is not None and outline_ratio >= MIN_RATIO and outline_vs_fill >= MIN_RATIO \
-                and stroke >= MIN_STROKE_PX
+                and stroke >= MIN_STROKE_PX and cover >= MIN_FILL_COVER
             if fill_ok:
                 fill_alone_ok += 1
             if ring_ok:
@@ -168,9 +172,10 @@ def main():
             if not ok:
                 unreadable += 1
             lines.append("%s  %s %s  square=#%02X%02X%02X fill=#%02X%02X%02X fill=%.2f  "
-                         "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx  %s" % (
+                         "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx cover=%.0f%%  %s" % (
                              "PASS" if ok else "FAIL", piece, square_name, *square, *fill, fill_ratio,
                              *(outline if outline else (0, 0, 0)), outline_ratio, outline_vs_fill, stroke,
+                             cover * 100,
                              "fill carries it" if fill_ok else ("outline carries it" if ring_ok else "UNREADABLE")))
 
     head = ["board contrast on %s, rect %s, min %.1f:1, outline at least %d px" % (
