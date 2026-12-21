@@ -499,7 +499,13 @@ class PieceClassifier(private val bank: TemplateBank) {
             val dotBlob = largestComponent(dotMask, size)
             val tinyBlob = dotBlob.area > 0 && dotBlob.height <= size * 0.35f && dotBlob.width <= size * 0.45f &&
                 dotBlob.area <= size * size * 0.12f
-            val floatsInSquare = dotBlob.area > 0 && dotBlob.maxY < size * 0.82f && dotBlob.area <= size * size * 0.25f
+            // Floating is not enough on its own: this app draws a pawn as a blob 50% of the cell high that
+            // still sits above the square's bottom edge, and an early version of this rule ate the e4 pawn
+            // (measured: "markerDot h=14 w=12 area=110" on the pawn, and the position read as if it were
+            // empty). A move dot is both floating and small: the dots measured 32-39% high and 10-11% of the
+            // cell, the pawn 50% and 14%.
+            val floatsInSquare = dotBlob.area > 0 && dotBlob.maxY < size * 0.82f &&
+                dotBlob.height <= size * 0.45f && dotBlob.area <= size * size * 0.13f
             if (tinyBlob || floatsInSquare) {
                 debug(patch.square, "markerDot h=%d w=%d area=%d" to arrayOf<Any>(dotBlob.height, dotBlob.width, dotBlob.area))
                 return empty(patch.square, inkRatio = 0f, confidence = 0.8f)
