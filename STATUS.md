@@ -1582,3 +1582,14 @@ discarded, a bounded 150 ms wait for a fresh one, then the layer restored), whic
 no test, and it cannot be captured end to end on this emulator because every MediaProjection frame there is
 black (measured: mean=0 on every frame of every run). So the hide is implemented and unverified, and that is
 what stands between the project and DoD-1.
+
+## API 33 attempt: the same wall (21 Dec, 06:47)
+Run 50728190928, emulator image API 33 (`api-level: 33`), everything else unchanged:
+- CaptureReadTest: `set=cb cell=60 expected=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR got=null correct=0/64`,
+  "no board was read at all"
+- EngineRunTest: fails for the same reason, there is no captured position to analyse
+- ImportReadTest and RealAppReadTest pass, as on API 34
+
+So the live-capture wall is not the API level of the emulator image. One image tried, as the parent ordered;
+no further emulator cycles on capture. Live capture needs a real device to be proven, and until then it is
+neither passed nor failed.
