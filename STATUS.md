@@ -1482,3 +1482,18 @@ responding" dialog. With System UI wedged the app never reaches the foreground, 
 is the launcher, and every MediaProjection frame comes back mean=0. That also explains why waking the display
 and stopping screenrecord changed nothing. The workflow now sets `hide_error_dialogs 1` and
 `anr_show_background 0` before anything else.
+
+## Measured on a real Android system: 64/64 after teaching, nothing before it
+
+`ImportReadTest` on the emulator, decoding a real frame with BitmapFactory and running the shipping reader:
+
+```
+frame mean=88.2   synthetic bank size=1008   template bank size=0
+cold read: reason=not a readable position: Black has 0 kings
+taught=32 agreement=1.0
+import read=rnb1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR  correct=64/64  legal=true
+```
+
+So the app cannot read a game's board with only the built-in templates, and reads it exactly once the user
+teaches that board's pieces. The Live screen now says so, offers both ways to teach, shows how many templates
+the theme has, and hides the FEN and the evaluation until it has them.
