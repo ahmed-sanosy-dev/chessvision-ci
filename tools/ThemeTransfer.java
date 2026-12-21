@@ -63,9 +63,11 @@ public class ThemeTransfer {
             var learned = BoardReader.INSTANCE.learnFromConfirmed(images[taught], classifier, quads[taught], start);
             // The key the app files a learned bank under: bucketed light mean, dark mean and cell size.
             var own = BoardReader.INSTANCE.readOutcome(images[taught], classifier, null, quads[taught], null, false).getFirst();
-            String key = own == null ? "?" : String.format("L%d-D%d-C%d",
-                Math.round(own.getLightMean() / 8f), Math.round(own.getDarkMean() / 8f),
-                Math.round(own.getQuad().getSideEstimate() / 32f));
+            // The key the app files a learned bank under now: brightness of both square colours, the cell
+            // size, and the theme's hue when the squares carry any colour.
+            var signature = ThemeSignature.INSTANCE.of(images[taught], quads[taught],
+                own == null ? 0f : own.getLightMean(), own == null ? 0f : own.getDarkMean());
+            String key = signature.render() + String.format(" sat=%.3f", signature.getSaturation());
             StringBuilder line = new StringBuilder(String.format("taught on %-12s key %-12s (%d templates, agreement %.3f):",
                 names[taught], key, learned.getFirst(), learned.getSecond()));
             for (int read = 0; read < n; read++) {
