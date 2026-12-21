@@ -62,13 +62,7 @@ class OverlayBoardLayer(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val source = quad ?: return
-        val s = scale
-        val board = com.chessvision.ai.core.vision.BoardQuad(
-            source.x0 * s, source.y0 * s,
-            source.x1 * s, source.y1 * s,
-            source.x2 * s, source.y2 * s,
-            source.x3 * s, source.y3 * s,
-        )
+        val board = OverlayMapping.scaledQuad(source, scale)
         val stepX = (board.x1 - board.x0) / 8f
         val stepY = (board.y2 - board.y0) / 8f
         if (stepX <= 1f || stepY <= 1f) return
@@ -112,5 +106,35 @@ class OverlayBoardLayer(context: Context) : View(context) {
         canvas.drawPath(path, arrowOutline)
         canvas.drawLine(fx, fy, baseX, baseY, shaftPaint)
         canvas.drawPath(path, arrowPaint)
+    }
+}
+
+/**
+ * The arrow layer's geometry, kept out of the View so it can be measured without a screen.
+ *
+ * The quad arrives in analysis-image pixels and the layer draws in screen pixels; everything the arrow
+ * places (square centres, cell rectangles) goes through this one conversion.
+ */
+object OverlayMapping {
+
+    fun scaledQuad(quad: BoardQuad, scale: Float): BoardQuad {
+        val s = if (scale > 0f) scale else 1f
+        return BoardQuad(
+            quad.x0 * s, quad.y0 * s,
+            quad.x1 * s, quad.y1 * s,
+            quad.x2 * s, quad.y2 * s,
+            quad.x3 * s, quad.y3 * s,
+        )
+    }
+
+    /** The centre of [square] in screen pixels, with the same row/column convention the layer draws with. */
+    fun centre(quad: BoardQuad, square: Int, flipped: Boolean): Pair<Float, Float> {
+        val stepX = (quad.x1 - quad.x0) / 8f
+        val stepY = (quad.y2 - quad.y0) / 8f
+        val file = square % 8
+        val rank = square / 8
+        val col = if (flipped) 7 - file else file
+        val row = if (flipped) rank else 7 - rank
+        return (quad.x0 + (col + 0.5f) * stepX) to (quad.y0 + (row + 0.5f) * stepY)
     }
 }
