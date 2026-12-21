@@ -15,6 +15,20 @@ resumed() {
     | grep -q "$PKG"
 }
 
+# The instrumented test run uninstalls the app when it finishes: measured in run 50709655751, the logcat has
+# "PACKAGE_FULLY_REMOVED for com.chessvision.ai.debug" and the launcher removing its icon, and every later
+# `am start` is answered with result code=-92. Nothing can launch an app that is not installed, so put it back.
+ensure_installed() {
+  if adb shell pm list packages 2>/dev/null | grep -q "$PKG"; then
+    echo "app still installed"
+    return 0
+  fi
+  echo "app was uninstalled by the test run; reinstalling"
+  timeout 180 adb install -r -t app/build/outputs/apk/debug/app-debug.apk 2>&1 | tail -2
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+  adb shell pm list packages 2>/dev/null | grep -c "$PKG"
+}
+
 launch_app() {
   for attempt in 1 2 3; do
     # The output is kept: swallowing it is why the first version could not say whether the launch was
@@ -37,6 +51,7 @@ launch_app() {
   return 1
 }
 
+ensure_installed || true
 if launch_app; then
   # Give the first frame and the Arabic banner time to draw before the still.
   sleep 5
