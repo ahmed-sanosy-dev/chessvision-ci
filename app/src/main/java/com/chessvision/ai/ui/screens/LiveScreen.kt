@@ -43,6 +43,7 @@ import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.chess.GameState
 import com.chessvision.ai.core.chess.Move
 import com.chessvision.ai.core.engine.Analysis
+import com.chessvision.ai.core.guide.FirstRunGuide
 import com.chessvision.ai.ui.components.Badge
 import com.chessvision.ai.ui.components.ChessBoardView
 import com.chessvision.ai.ui.components.EvalBar
@@ -166,6 +167,45 @@ fun LiveScreen(
                         onClick = onStartCapture,
                         colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
                     ) { Text(stringResource(R.string.start_screen_capture)) }
+                }
+            }
+
+            // The order is not obvious from the buttons: teach this board's pieces once, open the game with
+            // the whole board visible, then start capture. It is written out because a first run against a
+            // real game board reads nothing at all until that theme is taught (measured on the device and on
+            // the JVM: "Black has 0 kings"), so an empty board would read as a broken app.
+            if (FirstRunGuide.shouldShow(capture.active)) {
+                Spacer(Modifier.height(12.dp))
+                Panel(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        Text(
+                            stringResource(R.string.first_run_title),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                            color = ChessColors.TextPrimary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        for (step in 1..FirstRunGuide.STEP_COUNT) {
+                            Row(modifier = Modifier.padding(vertical = 3.dp)) {
+                                Text(
+                                    "$step.",
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                    color = ChessColors.Mint,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    stringResource(firstRunStep(step)),
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                    color = ChessColors.TextSecondary,
+                                )
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.first_run_note),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = ChessColors.TextSecondary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
             }
             return@Column
@@ -349,4 +389,12 @@ private fun PreviewCard(preview: FramePreview, boardLeft: Float, boardTop: Float
             }
         }
     }
+}
+
+/** The numbered steps of the first-run guide, in order; the words are the first_run_step_N strings. */
+private fun firstRunStep(step: Int): Int = when (step) {
+    1 -> R.string.first_run_step_1
+    2 -> R.string.first_run_step_2
+    3 -> R.string.first_run_step_3
+    else -> R.string.first_run_step_4
 }
