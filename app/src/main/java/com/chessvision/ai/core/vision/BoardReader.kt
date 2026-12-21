@@ -266,10 +266,19 @@ object BoardReader {
         // from the detector's quad, and on the grey start screen it sits 1.02 cell from corners that read
         // 64/64. So a disagreement means "unconfirmed", not "wrong corners".
         val fit = GridLines.find(image, snapped, strict = false).fit
-        val confirmed = fit != null &&
+        // The lattice is periodic by one cell, so a free search can lock onto a lattice a whole cell away and
+        // report a one-cell shift (measured: 0.99 cell on real_app_start.png, 1.02 cell on the grey start
+        // screen whose corners read 64/64). The phase is therefore tied to the quad: the fitted lattice is
+        // moved by whole cells until it sits nearest the placed corners, which is the same grid the board has.
+        val alignedFit = fit?.let {
+            val dx = Math.round((it.quad.centerX() - snapped.centerX()) / cell).toFloat()
+            val dy = Math.round((it.quad.centerY() - snapped.centerY()) / cell).toFloat()
+            it.quad.translated(-dx * cell, -dy * cell)
+        }
+        val confirmed = fit != null && alignedFit != null &&
             fit.gapCvX <= GridLines.MAX_GAP_CV && fit.gapCvY <= GridLines.MAX_GAP_CV &&
-            kotlin.math.abs(fit.quad.centerX() - snapped.centerX()) < cell / 4f &&
-            kotlin.math.abs(fit.quad.centerY() - snapped.centerY()) < cell / 4f
+            kotlin.math.abs(alignedFit.centerX() - snapped.centerX()) < cell / 4f &&
+            kotlin.math.abs(alignedFit.centerY() - snapped.centerY()) < cell / 4f
         return snapped to if (confirmed) "snapped onto the board's grid" else UNCONFIRMED_GRID
     }
 
