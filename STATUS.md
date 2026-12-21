@@ -1497,3 +1497,40 @@ import read=rnb1k1nr/pppp1ppp/4p3/8/1b2P2r/3P2P1/PPP2P1P/RNBQKBNR  correct=64/64
 So the app cannot read a game's board with only the built-in templates, and reads it exactly once the user
 teaches that board's pieces. The Live screen now says so, offers both ways to teach, shows how many templates
 the theme has, and hides the FEN and the evaluation until it has them.
+
+## The theme key needed hue, and the transfer matrix says why (21 Dec, 02:50)
+`tools/ThemeTransfer` teaches the start position on one board theme and reads all of them with that bank,
+on the real screens (flat `s_6-d9b0ec1a.png` quad 54,223,467; grey `image-279a0b40.jpg` quad 54,223,467;
+brown `image-15676af0.jpg` 8-corner quad).
+
+| taught on | key | flat | grey | brown |
+|---|---|---|---|---|
+| nothing (cold) | - | 64/64 | 64/64 | 0/64 (White has 0 kings) |
+| flat | L22-D16-C15-H0 sat=0.005 | 64/64 | 64/64 | 0/64 |
+| grey | L22-D16-C15-H0 sat=0.000 | **0/64** | 64/64 | 0/64 |
+| brown | L27-D18-C33-H3 sat=0.329 | 0/64 | 0/64 | 64/64 |
+
+Every theme reads 64/64 after being taught itself. Brown is now separated from the light pair by hue as well
+as brightness. Flat and grey still share a key: both are colourless (saturation 0.005 and 0.000), so hue has
+nothing to key on, and teaching grey drops flat from 64/64 to 0/64. Hue cannot fix that pair, and a key that
+depends on the pieces would file the same theme under a different key per position, so the fix is the save
+guard, not the key.
+
+## The save guard (21 Dec, 02:52)
+A learned bank is saved only when it reads back every square of the confirmed board (100%), and never when a
+bank already stored under the same key reads this frame better; both refusals are shown to the user and
+logged as `CVLEARN theme=… previous=… new=… learned=…`.
+
+## DoD-4, both halves (21 Dec, 02:54)
+- Geometry: `tools/ArrowMapTest` — screen 1080 (scale 1.000, cell 110.0x110.0) and screen 1440 (scale 1.333,
+  cell 146.7x146.7): 0/64 wrong cell centres, e2 centre 793.3,1353.3, e4 centre 793.3,1060.0.
+- Stale move: `tools/StaleMoveTest` drives the shipping `UciEngine` against `tools/fake_engine.py`, whose
+  first search answers slowly with a2a3 and later ones quickly with e2e4. Start, cancel, start: delivered
+  bestmoves `[e2e4]` only. Control (one search, no cancel) delivers `[a2a3]`, so the harness does see engine
+  moves.
+
+## P0-5 cannot be measured on the frames we have (21 Dec, 02:57)
+`tools/UnnamedSquareTest` labels the knights as pawns: the reader refuses first ("BLACK has 10 pawns"). It
+labels them empty: no knight template, and the knights read as kings ("Black has 2 kings"). An illegal board
+returns no result at all, so `squaresNeedingReview` only ever helps a legal-but-unsure read, which these
+frames do not produce.
