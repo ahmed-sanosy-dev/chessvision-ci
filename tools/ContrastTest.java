@@ -67,6 +67,19 @@ public class ContrastTest {
             {"Danger", "Surface", 4.5, "error line"},
             {"Outline", "SurfaceHigh", 1.2, "chip border against its chip (decorative, low bar on purpose)"},
         };
+        // Self-test: the pair that shipped invisible must fail the bar, or the gate is not measuring anything.
+        int[] invisibleFg = c.get("BlackPiece");
+        int[] invisibleBg = c.get("SurfaceHigh");
+        if (invisibleFg != null && invisibleBg != null) {
+            double r = ratio(invisibleFg, invisibleBg);
+            boolean caught = r < 3.0;
+            System.out.printf("%s  selftest: the shipped-invisible pair still fails (%.2f)%n",
+                caught ? "PASS" : "FAIL", r);
+            if (!caught) {
+                System.out.println("GATE SELFTEST FAILED");
+                System.exit(1);
+            }
+        }
         int failed = 0;
         for (Object[] p : pairs) {
             int[] fg = c.get((String) p[0]);

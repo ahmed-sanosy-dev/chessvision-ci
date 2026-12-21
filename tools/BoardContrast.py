@@ -17,7 +17,123 @@ exit 1 when any piece is unreadable.
 import sys
 from collections import Counter
 
-from PIL import Image
+
+import struct
+import zlib
+
+
+def read_png(path):
+    """Decode a PNG with the standard library only.
+
+    The first version of this gate needed Pillow, and on the runner it was not installed: the gate then failed
+    with "PIECES BELOW THE BAR", which is a lie about the board when the real problem is a missing library. No
+    dependency, no such state.
+    """
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    pos, idat, palette, width, height, depth, colour = 8, b"", None, 0, 0, 8, 6
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, depth, colour, _comp, _filt, interlace = struct.unpack(">IIBBBBB", body)
+            if depth != 8 or interlace != 0:
+                raise ValueError("only 8-bit non-interlaced PNGs")
+        elif kind == b"PLTE":
+            palette = body
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour]
+    raw = zlib.decompress(idat)
+    stride = width * channels
+    out = []
+    prev = bytearray(stride)
+    at = 0
+    for _ in range(height):
+        ftype = raw[at]
+        at += 1
+        line = bytearray(raw[at:at + stride])
+        at += stride
+        if ftype == 1:
+            for i in range(channels, stride):
+                line[i] = (line[i] + line[i - channels]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = line[i - channels] if i >= channels else 0
+                b = prev[i]
+                c = prev[i - channels] if i >= channels else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 0xFF
+        row = []
+        for x in range(width):
+            px = line[x * channels:(x + 1) * channels]
+            if colour == 2:
+                row.append((px[0], px[1], px[2]))
+            elif colour == 6:
+                row.append((px[0], px[1], px[2]))
+            elif colour == 0:
+                row.append((px[0], px[0], px[0]))
+            elif colour == 4:
+                row.append((px[0], px[0], px[0]))
+            else:
+                i = px[0] * 3
+                row.append((palette[i], palette[i + 1], palette[i + 2]))
+        out.append(row)
+        prev = line
+    return width, height, out
+
+
+def write_png(path, width, height, rows):
+    """RGB8 writer, used only by the self-test to build inputs that are known to be wrong."""
+    raw = bytearray()
+    for row in rows:
+        raw.append(0)
+        for px in row:
+            raw.extend(px)
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+    with open(path, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n")
+        fh.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
+        fh.write(chunk(b"IDAT", zlib.compress(bytes(raw), 6)))
+        fh.write(chunk(b"IEND", b""))
+
+
+class Image:
+    def __init__(self, width, height, rows):
+        self.size = (width, height)
+        self._rows = rows
+
+    def getpixel(self, xy):
+        x, y = xy
+        return self._rows[y][x]
+
+    def crop(self, box):
+        l, t, r, b = box
+        l = max(0, l); t = max(0, t)
+        r = min(self.size[0], r); b = min(self.size[1], b)
+        return Image(r - l, b - t, [row[l:r] for row in self._rows[t:b]])
+
+
+def open_image(path):
+    w, h, rows = read_png(path)
+    return Image(w, h, rows)
 
 MIN_RATIO = 3.0
 MIN_STROKE_PX = 2
@@ -71,7 +187,77 @@ def pieces_from_fen(fen):
     return grid
 
 
+def _synthetic_board(path, board_origin, outlined, page=(0x0A, 0x0D, 0x13),
+                     light=(0xE8, 0xED, 0xF4), dark=(0x4C, 0x7A, 0x6B)):
+    """Build a screenshot-like image with a board, a white piece on a light square and a black one on a dark."""
+    w, h = 1080, 2400
+    rows = [[page] * w for _ in range(h)]
+    left, top, side = board_origin
+    cell = side // 8
+    for r in range(8):
+        for c in range(8):
+            rank = 7 - r
+            colour = light if (c + rank) % 2 == 1 else dark
+            for y in range(top + r * cell, top + (r + 1) * cell):
+                if 0 <= y < h:
+                    row = rows[y]
+                    for x in range(left + c * cell, left + (c + 1) * cell):
+                        if 0 <= x < w:
+                            row[x] = colour
+    # White piece on a light square (c=2,r=6 is light: file c=2, rank 1 -> odd -> light) and a black piece on a
+    # dark square (c=0,r=7 -> rank 0, even -> dark).
+    def disc(cx, cy, radius, colour, outline=None):
+        for y in range(max(0, cy - radius - 4), min(h, cy + radius + 4)):
+            for x in range(max(0, cx - radius - 4), min(w, cx + radius + 4)):
+                d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+                if d <= radius:
+                    rows[y][x] = colour
+                elif outline and d <= radius + 6:
+                    rows[y][x] = outline
+    cellc = lambda c, r: (left + c * cell + cell // 2, top + r * cell + cell // 2)
+    disc(*cellc(2, 6), cell // 3, (0xF7, 0xFA, 0xFF), (0x0A, 0x0D, 0x13) if outlined else None)
+    disc(*cellc(0, 7), cell // 3, (0x1B, 0x22, 0x30), (0xF7, 0xFA, 0xFF) if outlined else None)
+    write_png(path, w, h, rows)
+
+
+def selftest():
+    """A gate that has never failed on purpose is not a gate. Each case below is built to be wrong."""
+    import os
+    import subprocess
+    tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "gate-selftest")
+    os.makedirs(tmp, exist_ok=True)
+    fen = "8/8/8/8/8/8/2P5/p7"
+    good = os.path.join(tmp, "good.png")
+    blank = os.path.join(tmp, "blank.png")
+    no_outline = os.path.join(tmp, "no-outline.png")
+    _synthetic_board(good, (100, 300, 800), outlined=True)
+    _synthetic_board(no_outline, (100, 300, 800), outlined=False)
+    _synthetic_board(blank, (100, 300, 800), outlined=True)
+    cases = [
+        ("board with outlined pieces passes", good, "100,300,900,1100", fen, 0, "ALL PIECES READ"),
+        ("white piece without an outline is caught", no_outline, "100,300,900,1100", fen, 1, "PIECES UNREADABLE"),
+        ("a rect on the page background says RECT WRONG", blank, "0,0,800,800", fen, 2, "RECT WRONG"),
+        ("a shifted rect says RECT WRONG", good, "100,180,900,980", fen, 2, "RECT WRONG"),
+        ("an unreadable image says GATE_UNAVAILABLE", "/nonexistent.png", "0,0,8,8", fen, 3, "GATE_UNAVAILABLE"),
+    ]
+    failures = 0
+    for name, shot, rect, placement, want_code, want_text in cases:
+        proc = subprocess.run(
+            [sys.executable, os.path.abspath(__file__), shot, rect, placement],
+            capture_output=True, text=True)
+        ok = proc.returncode == want_code and want_text in proc.stdout
+        if not ok:
+            failures += 1
+        print("%s  %s  (exit %d, wanted %d%s)" % (
+            "PASS" if ok else "FAIL", name, proc.returncode, want_code,
+            "" if want_text in proc.stdout else ", text %r missing" % want_text))
+    print("GATE SELFTEST PASSED" if failures == 0 else "GATE SELFTEST FAILED: %d cases" % failures)
+    return 0 if failures == 0 else 1
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
+        return selftest()
     shot, rect, fen = sys.argv[1], sys.argv[2], sys.argv[3]
     out_path = sys.argv[4] if len(sys.argv) > 4 else None
     theme_path = sys.argv[5] if len(sys.argv) > 5 else "app/src/main/java/com/chessvision/ai/ui/theme/Theme.kt"
@@ -81,7 +267,14 @@ def main():
     outline_dark = theme.get("PieceOutlineDark", (10, 13, 19))
     outline_light = theme.get("PieceOutlineLight", (247, 250, 255))
 
-    img = Image.open(shot).convert("RGB")
+    try:
+        img = open_image(shot)
+    except Exception as error:
+        print("GATE_UNAVAILABLE: cannot read %s (%s)" % (shot, error))
+        if out_path:
+            with open(out_path, "w") as fh:
+                fh.write("GATE_UNAVAILABLE: cannot read %s (%s)\n" % (shot, error))
+        return 3
     square_tokens = [theme.get("BoardLight"), theme.get("BoardDark"),
                      theme.get("BoardLightWarm"), theme.get("BoardDarkWarm")]
     square_tokens = [t for t in square_tokens if t]
