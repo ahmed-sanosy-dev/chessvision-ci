@@ -52,6 +52,15 @@ launch_app() {
 }
 
 ensure_installed || true
+# Contrast of every painted colour pair, measured rather than eyeballed: six black palette pieces shipped
+# invisible because their glyph was one shade off the chip behind them. Colours come from Theme.kt.
+if javac -d /tmp/contrast tools/ContrastTest.java >/dev/null 2>&1 && java -cp /tmp/contrast ContrastTest > artifacts/contrast.txt 2>&1; then
+  echo "contrast: every painted pair passes"
+else
+  echo "contrast: FAILED"
+  cat artifacts/contrast.txt 2>/dev/null || true
+fi
+
 if launch_app; then
   # Give the first frame and the Arabic banner time to draw before the still.
   sleep 5
