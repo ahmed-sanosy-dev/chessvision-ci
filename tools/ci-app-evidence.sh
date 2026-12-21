@@ -67,25 +67,17 @@ if launch_app; then
   tap_text() {
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml artifacts/ui.xml >/dev/null 2>&1 || true
-    local bounds
-    # Prefer a clickable node: the review screen carries the word "تحليل" twice, once as the panel's section
-    # header and once as the button. Matching the first node tapped the header, which does nothing, and the
-    # still then read as "the analyse button does nothing" (run 50851532257).
-    bounds=$(grep -o "text=\"$1\"[^>]*clickable=\"true\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
-    if [ -z "$bounds" ]; then
-      bounds=$(grep -o "text=\"$1\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
-    fi
-    if [ -z "$bounds" ]; then
-      echo "no node with text $1 in the accessibility tree"
+    local point
+    # Compose draws a Button as a clickable View wrapping a TextView: the node with the text is not clickable,
+    # and the clickable one has no text. tools/ui_tap_point.py walks up to the clickable ancestor; matching the
+    # text node alone tapped the section header "تحليل" and the still then read as "the button does nothing".
+    point=$(python3 tools/ui_tap_point.py artifacts/ui.xml "$1" 2>/dev/null) || true
+    if [ -z "$point" ]; then
+      echo "no tappable node with text $1 in the accessibility tree"
       return 1
     fi
-    local x1 y1 x2 y2
-    x1=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | head -1 | tr -d '[]' | cut -d, -f1)
-    y1=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | head -1 | tr -d '[]' | cut -d, -f2)
-    x2=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | tail -1 | tr -d '[]' | cut -d, -f1)
-    y2=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | tail -1 | tr -d '[]' | cut -d, -f2)
-    adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) || true
-    echo "tapped $1 at $(((x1 + x2) / 2)),$(((y1 + y2) / 2))"
+    adb shell input tap ${point% *} ${point#* } || true
+    echo "tapped $1 at ${point% *},${point#* }"
     sleep 3
   }
   tap_text "فهمت" || true
@@ -156,6 +148,11 @@ if launch_app; then
     sleep 4
     adb shell uiautomator dump /sdcard/ui-probe.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui-probe.xml artifacts/ui-probe.xml >/dev/null 2>&1 || true
+    if grep -q "المحرك مش جاهز" artifacts/ui-probe.xml 2>/dev/null; then
+      echo "engine refused to start:"
+      grep -o 'text="المحرك مش جاهز[^"]*"' artifacts/ui-probe.xml | head -2
+      break
+    fi
     if ! grep -q "متحللتش" artifacts/ui-probe.xml 2>/dev/null; then
       echo "analysis answered after $((i * 4))s"
       break
