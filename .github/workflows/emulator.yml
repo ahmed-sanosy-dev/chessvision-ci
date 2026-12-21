@@ -83,7 +83,9 @@ jobs:
             # Visual evidence: the app on a real Android system, as stills and as a recording.
             adb shell pm grant com.chessvision.ai.debug android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
-            sleep 8
+            # The app needs longer than eight seconds to get past its splash on this emulator: the first
+            # screenshot was the logo on white (measured, 20.7 KB) rather than the home screen.
+            sleep 25
             timeout 30 adb exec-out screencap -p > artifacts/screen-1-home.png || true
             # Leave nothing running: a capture session left over from this launch holds a virtual display
             # that is already dead, and the test's own projection then reads black frames.
@@ -99,7 +101,7 @@ jobs:
             # frames (measured: 122 and then 65 "frame too dark (mean=0)" lines with every scenario at
             # 0/64, in the runs that recorded during the tests).
             adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity || true
-            sleep 3
+            sleep 15
             adb shell screenrecord --time-limit 20 --bit-rate 4000000 /sdcard/demo.mp4 &
             RECORD_PID=$!
             sleep 24
