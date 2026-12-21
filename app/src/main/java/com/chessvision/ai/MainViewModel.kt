@@ -14,6 +14,7 @@ import com.chessvision.ai.core.vision.BoardReader
 import com.chessvision.ai.core.vision.PieceClassifier
 import com.chessvision.ai.core.vision.RecognitionResult
 import com.chessvision.ai.core.vision.LumaImage
+import com.chessvision.ai.core.vision.TemplateBank
 import com.chessvision.ai.core.vision.ThemeSignature
 import com.chessvision.ai.data.AnalysisEntity
 import com.chessvision.ai.data.GameEntity
@@ -318,6 +319,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return key.render()
     }
 
+    /**
+     * The share of the confirmed board a bank reads back on this frame. Used to compare a bank about to be
+     * saved against the one already stored for the same theme: measured with tools/ThemeTransfer, a bank
+     * taught on one board can drop another board under the same key from 64/64 to 0/64, so a save must not
+     * replace a bank that reads this frame better.
+     */
+    private fun readAgreement(
+        bank: TemplateBank,
+        image: LumaImage,
+        quad: com.chessvision.ai.core.vision.BoardQuad,
+        board: com.chessvision.ai.core.chess.Board,
+        rotation: Int,
+    ): Float {
+        val result = BoardReader.readOutcome(image, PieceClassifier(bank), board, quad, rotation, false).first
+            ?: return 0f
+        var correct = 0
+        for (i in 0 until 64) {
+            if (result.board.squares[i] == board.squares[i]) correct++
+        }
+        return correct / 64f
+    }
+
+    /**
+     * Why this bank must not be saved, or null when it may be. Two rules, both measured: the templates must
+     * read back every square of the confirmed board (100%, not "most"), and they must not replace a bank
+     * stored for the same theme key that reads this frame better than they do.
+     */
+    private fun refuseToSave(themeKey: String, agreement: Float, previousRead: Float?): String? {
+        if (agreement < 1f) {
+            container.templateBank.clear()
+            android.util.Log.i("CVLEARN", "refused theme=$themeKey new=$agreement previous=${previousRead ?: "none"} reason=read-back")
+            return "Not saved: the templates read this board back at ${(agreement * 100).toInt()}% and every " +
+                "square has to match the board you confirmed (100%). Teach from a clearer frame of the same board."
+        }
+        if (previousRead != null && previousRead > agreement) {
+            container.templateBank.clear()
+            android.util.Log.i("CVLEARN", "refused theme=$themeKey new=$agreement previous=$previousRead reason=worse")
+            return "Not saved: this board theme already has templates that read it better " +
+                "(${(previousRead * 100).toInt()}% against ${(agreement * 100).toInt()}%)."
+        }
+        return null
+    }
+
     fun learnFromImportedBoard() {
         val importedBoard = _imported.value
         if (importedBoard == null) {
@@ -334,13 +378,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 classifier = PieceClassifier(container.templateBank),
                 bank = container.templateBank,
             )
-            if (agreement < TEMPLATE_SAVE_GATE) {
-                container.templateBank.clear()
-                _message.value = "Not saved: the templates only read this board back at " +
-                    "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
+            val previousBank = container.storedBankFor(themeKey)
+            val previousRead = previousBank?.let {
+                readAgreement(it, importedBoard.image, importedBoard.result.quad, _reviewBoard.value, importedBoard.result.rotation)
+            }
+            val blocked = refuseToSave(themeKey, agreement, previousRead)
+            if (blocked != null) {
+                _message.value = blocked
                 return@launch
             }
             container.persistTemplates(themeKey)
+            android.util.Log.i(
+                "CVLEARN",
+                "saved theme=$themeKey previous=${previousRead ?: "none"} new=$agreement learned=$learned",
+            )
             _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
         }
     }
@@ -363,13 +414,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 classifier = PieceClassifier(container.templateBank),
                 bank = container.templateBank,
             )
-            if (agreement < TEMPLATE_SAVE_GATE) {
-                container.templateBank.clear()
-                _message.value = "Not saved: the templates only read this board back at " +
-                    "${(agreement * 100).toInt()}% (needs ${(TEMPLATE_SAVE_GATE * 100).toInt()}%)"
+            val previousBank = container.storedBankFor(themeKey)
+            val previousRead = previousBank?.let {
+                readAgreement(it, image, result.quad, _reviewBoard.value, result.rotation)
+            }
+            val blocked = refuseToSave(themeKey, agreement, previousRead)
+            if (blocked != null) {
+                _message.value = blocked
                 return@launch
             }
             container.persistTemplates(themeKey)
+            android.util.Log.i(
+                "CVLEARN",
+                "saved theme=$themeKey previous=${previousRead ?: "none"} new=$agreement learned=$learned",
+            )
             _message.value = "Saved $learned templates, read back ${(agreement * 100).toInt()}% on this board. " +
                 "Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
             if (learned > 0 && image === _guideImage.value) {
