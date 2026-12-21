@@ -29,6 +29,9 @@ object ChessColors {
     val BoardDarkWarm = Color(0xFF8B5E3C)
     val WhitePiece = Color(0xFFF7FAFF)
     val BlackPiece = Color(0xFF1B2230)
+    // Outlines for the board glyphs: the piece keeps its colour and the ring carries the contrast.
+    val PieceOutlineDark = Color(0xFF0A0D13)
+    val PieceOutlineLight = Color(0xFFF7FAFF)
 }
 
 private val DarkScheme = darkColorScheme(

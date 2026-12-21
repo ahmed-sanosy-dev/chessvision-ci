@@ -144,6 +144,21 @@ if launch_app; then
   tap_text "مراجعة" || true
   sleep 3
   adb exec-out screencap -p > artifacts/screen-3b-review-imported.png || true
+  # Measure the pieces as they are drawn: a colour pair list said PASS while eight white pieces were invisible
+  # on the light squares, so the board is read out of this screenshot pixel by pixel.
+  BOARD_RECT=$(adb logcat -d -s CVBOARD 2>/dev/null | grep -o 'rect=[0-9,]*' | tail -1 | cut -d= -f2)
+  BOARD_FEN=$(grep -o 'text="[rnbqkpRNBQKP1-8/]* [wb] [^"]*"' artifacts/ui-review.xml 2>/dev/null | head -1 | sed 's/^text="//;s/"$//')
+  if [ -n "$BOARD_RECT" ]; then
+    echo "board rect from logcat: $BOARD_RECT"
+    if python3 tools/BoardContrast.py artifacts/screen-3b-review-imported.png "$BOARD_RECT" \
+        "${BOARD_FEN:-rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1}" artifacts/board-contrast.txt; then
+      echo "board contrast: every piece reads"
+    else
+      echo "board contrast: PIECES BELOW THE BAR"
+    fi
+  else
+    echo "board contrast: no CVBOARD rect in logcat"
+  fi
   # Review: the drawn board, which is where a mirrored board shows (the start position's pieces are symmetric,
   # so the file labels a..h from the left are the tell).
   tap_text "مراجعة" || true
