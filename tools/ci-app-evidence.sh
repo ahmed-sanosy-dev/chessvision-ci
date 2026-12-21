@@ -62,10 +62,22 @@ if launch_app; then
   W=${SIZE%x*}
   H=${SIZE#*x}
   if [ -n "$W" ] && [ -n "$H" ]; then
-    # The training-only dialog sits over the tab bar until it is dismissed ("فهمت", measured on the 719x1598
-    # still: x 175, y 963 of that image). Without this tap the Live tab is never reached.
-    adb shell input tap $((W * 263 / 1080)) $((H * 1446 / 2400)) || true
-    sleep 2
+    # The training-only dialog sits over the tab bar until it is dismissed. A fixed tap at the dialog's
+    # coordinates missed (measured: screen-3b-live.png was byte-identical to the home still), so the button is
+    # located through the accessibility tree instead of guessed.
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml artifacts/ui.xml >/dev/null 2>&1 || true
+    BUTTON=$(grep -o 'text="فهمت"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' artifacts/ui.xml 2>/dev/null | head -1)
+    if [ -n "$BUTTON" ]; then
+      read -r X1 Y1 X2 Y2 <<EOF
+$(echo "$BUTTON" | grep -o '[0-9]\+' | paste -sd' ' -)
+EOF
+      adb shell input tap $(((X1 + X2) / 2)) $(((Y1 + Y2) / 2)) || true
+      echo "dismissed the training dialog at $(((X1 + X2) / 2)),$(((Y1 + Y2) / 2))"
+    else
+      echo "training dialog button not found in the accessibility tree"
+    fi
+    sleep 3
     adb shell input tap $((W * 632 / 1080)) $((H * 2157 / 2400)) || true
     sleep 4
     timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
