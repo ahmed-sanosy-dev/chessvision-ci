@@ -471,6 +471,33 @@ class PieceClassifier(private val bank: TemplateBank) {
         // the path that measured 60/64 and 56/64 across frames; the ink test below is the fallback
         // for a theme nobody has taught yet.
         if (bank.size > 0) {
+            // A cell whose middle is uniform has no piece on it, whatever the bank says. Measured on the
+            // target app's store screenshot at a ~70 px cell: the sampled patch carries the square's own
+            // border lines, so an empty square's vector correlated 0.889 with the learned white pawn and a
+            // start position that had just been taught read back as 26 white pawns. The whole-patch std
+            // that guards the synthetic path cannot see this, because the border lines raise it, so the
+            // guard is measured on the interior, where a piece actually lives.
+            if (interiorStd(patch) < max(2.2f, boardContrast * 0.045f)) {
+                debug(patch.square, "flatInterior std=%.1f" to arrayOf<Any>(interiorStd(patch)))
+                return empty(patch.square, inkRatio = 0f, confidence = 0.9f)
+            }
+            // A move-indicator dot is not a piece, whatever the bank says: same shape rule the synthetic
+            // path applies. Measured on the target app's store screenshot, three orange dots on the a-file
+            // of a brown-theme board were read as white pawns (61/64 became 64/64 with this gate).
+            val dotThreshold = max(Tuning.float("cv.inkFloor", 9f), boardContrast * Tuning.float("cv.inkRel", 0.16f))
+            val dotMask = BooleanArray(size * size)
+            for (y in 2 until size - 2) {
+                for (x in 2 until size - 2) {
+                    if (abs(patch.at(x, y) - squareColour) > dotThreshold) dotMask[y * size + x] = true
+                }
+            }
+            val dotBlob = largestComponent(dotMask, size)
+            if (dotBlob.area > 0 && dotBlob.height <= size * 0.35f && dotBlob.width <= size * 0.45f &&
+                dotBlob.area <= size * size * 0.12f
+            ) {
+                debug(patch.square, "markerDot h=%d w=%d area=%d" to arrayOf<Any>(dotBlob.height, dotBlob.width, dotBlob.area))
+                return empty(patch.square, inkRatio = 0f, confidence = 0.8f)
+            }
             val vector = patchVector(patch)
             var match = bank.classifyAny(vector, patch.cellSizePx)
             if (match == null || match.third < TEMPLATE_ACCEPT) {
@@ -822,6 +849,38 @@ class PieceClassifier(private val bank: TemplateBank) {
      * normalisation, so a template carries the piece's shape and its position inside the square.
      */
     /** Standard deviation of the cell's raw luma: near zero means an empty, flat square. */
+    /**
+     * Standard deviation of the patch's middle, ignoring the border lines the sampler keeps.
+     *
+     * The sampler insets by 4% to clear the grid, which is enough at a ~35 px cell and not at ~70 px: there
+     * the square's own border lands inside the patch and gives an empty square the structure of a piece.
+     * Measured: an empty start-position square scored 0.889 against the learned white pawn and was read as
+     * one, while its interior standard deviation was 0.0.
+     */
+    fun interiorStd(patch: CellPatch): Float {
+        val size = patch.size
+        val from = (size * 0.15f).toInt()
+        val to = (size * 0.85f).toInt()
+        if (to - from < 2) return patchStd(patch)
+        var sum = 0f
+        var count = 0
+        for (y in from until to) {
+            for (x in from until to) {
+                sum += patch.at(x, y)
+                count++
+            }
+        }
+        val mean = sum / count
+        var variance = 0f
+        for (y in from until to) {
+            for (x in from until to) {
+                val d = patch.at(x, y) - mean
+                variance += d * d
+            }
+        }
+        return sqrt(variance / count)
+    }
+
     fun patchStd(patch: CellPatch): Float {
         var mean = 0f
         for (v in patch.luma) mean += v
