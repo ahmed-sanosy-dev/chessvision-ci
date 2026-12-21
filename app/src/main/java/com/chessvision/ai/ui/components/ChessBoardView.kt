@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,11 @@ fun ChessBoardView(
     onSquareTap: ((Int) -> Unit)? = null,
     showCoordinates: Boolean = true,
 ) {
+    // The board is a picture of a physical board, not text: it must not be mirrored when the app runs in
+    // Arabic. Measured on the emulator (run 50719974253): with the RTL layout the files came out h..a from the
+    // left and rank 1 drew rook-knight-bishop-king-queen, the mirror of the FEN's RNBQKBNR. The board's own
+    // layout direction is therefore pinned to LTR, and only the surrounding text stays RTL.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         modifier = modifier
             .aspectRatio(1f)
@@ -115,6 +123,8 @@ fun ChessBoardView(
             }
         }
     }
+    }
+
 }
 
 private fun blend(base: Color, overlay: Color, amount: Float): Color = Color(
