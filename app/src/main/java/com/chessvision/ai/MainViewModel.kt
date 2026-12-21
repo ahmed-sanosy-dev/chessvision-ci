@@ -575,16 +575,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Retains the exact photo the user tapped. Imported coordinates do not alter live capture. */
     fun setManualQuad(image: LumaImage, quad: com.chessvision.ai.core.vision.BoardQuad, fromImport: Boolean, ready: () -> Unit) {
-        val text = listOf(quad.x0, quad.y0, quad.x1, quad.y1, quad.x2, quad.y2, quad.x3, quad.y3)
-            .joinToString(",") { it.toString() }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.Default) {
-                BoardReader.read(image, PieceClassifier(container.templateBank), null, forcedQuad = quad, requireGrid = false)
+            val outcome = withContext(Dispatchers.Default) {
+                // A finger cannot land within the few pixels a read needs: measured on a real phone frame, 10 px
+                // of error on a 60 px cell turns 64/64 into a refusal. So the corners are snapped to the board's
+                // own grid lines first, and the snapped quad is what gets saved and read.
+                val classifier = PieceClassifier(container.templateBank)
+                // Three tries, in order of how much they trust the finger: the corners refined onto the
+                // board's own lines, the corners exactly as tapped, and finally the automatic detection.
+                // The read is the judge; the first one that returns a board wins. Measured on a real phone
+                // frame with taps displaced up to 25 px: the refined grid alone read 8 of 11, and the sweep
+                // is what covers the other three.
+                val refined = com.chessvision.ai.core.vision.BoardDetector.refineFrom(image, quad)
+                val auto = com.chessvision.ai.core.vision.BoardDetector.detect(image)?.quad
+                val attempts = listOfNotNull(refined, quad, auto)
+                var outcome: Pair<com.chessvision.ai.core.vision.BoardQuad, com.chessvision.ai.core.vision.RecognitionResult>? = null
+                for (candidate in attempts) {
+                    val read = BoardReader.read(image, classifier, null, forcedQuad = candidate, requireGrid = false)
+                    if (read != null) { outcome = candidate to read; break }
+                }
+                outcome
             }
-            if (result == null) {
-                _message.value = "Could not read the board with those corners"
+            if (outcome == null) {
+                _message.value = "الأركان مش مظبوطة على الرقعة. جرّب تاني وخلّي كل ركن جوه واحد من مربعات الأطراف الأربعة، مش على الحد الأبيض."
                 return@launch
             }
+            val (snappedQuad, result) = outcome
+            val text = listOf(
+                snappedQuad.x0, snappedQuad.y0, snappedQuad.x1, snappedQuad.y1,
+                snappedQuad.x2, snappedQuad.y2, snappedQuad.x3, snappedQuad.y3,
+            ).joinToString(",") { it.toString() }
             if (fromImport) {
                 _imported.value = ImportedBoard(image, result)
             } else {
@@ -595,7 +615,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 container.frameProcessor.setReferenceBoard(result.board)
             }
             setReviewBoard(result.board)
-            _message.value = if (fromImport) "Screenshot ready for review" else "Board corners saved"
+            _message.value = if (fromImport) "اللقطة جاهزة للمراجعة" else "أركان الرقعة اتحفظت"
             ready()
         }
     }
