@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,10 +69,17 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
     ) {
         Text(stringResource(R.string.label_board_review), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = ChessColors.TextPrimary)
         Spacer(Modifier.height(4.dp))
+        // A FEN is one string: wrapped onto a second line it not only looks wrong, the first line stops being
+        // a valid position if someone copies it. One line, always left-to-right, scrolled sideways if needed.
         Text(
-            stringResource(R.string.label_fen_prefix) + board.fen,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            text = stringResource(R.string.label_fen_prefix) + board.fen,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+            ),
             color = ChessColors.Mint,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
         )
         Text(
             stringResource(
@@ -160,7 +168,13 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                     onValueChange = { fenText = it },
                     label = { Text(stringResource(R.string.fen)) },
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                    // Same rule as the read-only line: a FEN is one string, left to right, never wrapped.
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 12.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    ),
                 )
                 Spacer(Modifier.height(8.dp))
                 val fenLoadedLabel = stringResource(R.string.label_fen_loaded)
