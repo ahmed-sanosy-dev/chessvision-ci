@@ -337,9 +337,13 @@ object BoardReader {
         // lines; when they do not form an even square grid the read is refused rather than guessed.
         val aligned = if (forcedQuad != null) {
             // Hand-placed corners are a tap on a thumbnail, and the report's video shows them landing on
-            // the board's white frame rather than on the squares. Snapping them to the grid the board
-            // actually has is what turns that into a readable quad.
-            GridAligner.AlignResult(detection.quad, true, "manual corners")
+            // the board's white frame rather than on the squares. They are snapped to the grid the board
+            // actually has and then checked, exactly as the learn path does: a forced quad used to be marked
+            // "manual corners" with gridOk=true and no check at all, which let a grid a quarter cell off read
+            // and publish a board that was 57/64 right (P0-1, P0-2).
+            val settled = settleQuad(image, forcedQuad)
+            val quad = settled.first ?: return null to settled.second
+            GridAligner.AlignResult(quad, true, settled.second)
         } else {
             // The detector now resolves the grid's cell phase itself, on the flat strip outside the
             // board. Re-fitting the grid lines here threw that away: measured over 214 detected
