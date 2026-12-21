@@ -68,6 +68,17 @@ U-7 (Learn needs only an import, no confirmation that it happened) — ✅ the l
 
 U-8 (English UI on an Arabic device) — ✅ the app runs in Arabic RTL (screenshot from run 50707133267).
 
+## Fixed after the emulator screenshots (21 Dec, 06:25)
+
+The board was drawn mirrored in Arabic: measured in run 50719974253, the files ran h..a from the left and
+rank 1 came out rook-knight-bishop-king-queen while the FEN was correct. Cause: Compose lays a Row right to
+left under RTL, and the board's mapping was right. Fixed by pinning the board's layout direction to LTR
+(a9db6fc) and verified by screenshot in run 50725235083: bottom-left label "a", files a..h left to right,
+rank 1 rook-knight-bishop-queen-king-bishop-knight-rook, matching rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR.
+
+The Live tab now has a captured status line: "القطع مش متعلمة — دوس علّم" (run 50722930900, screen-3b-live.png),
+which is the permanent "pieces learned for this theme" line the parent asked for.
+
 DoD-1 (start position 64/64 with the HUD and arrow on screen) — 🟡, and now I know exactly what is missing.
   The reader reads 64/64 on the clean frame and 0/64 with the layer drawn (P0-6, emulator). The app hides the
   drawing layer for the captured frame (CaptureService.acquireCleanFrame: alpha 0, the queued frame discarded,
