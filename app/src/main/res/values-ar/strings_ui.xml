@@ -205,7 +205,7 @@
     <string name="stored_moves_count">%1$d نقلة محفوظة</string>
     <string name="label_analysing">جاري التحليل…</string>
     <string name="label_engine_not_ready">المحرك مش جاهز: %1$s</string>
-    <string name="label_best_depth">أفضل نقلة: %1$s · عمق %2$d</string>
+    <string name="label_best_depth">أفضل نقلة: %1$s · عمق %2$s</string>
     <string name="msg_engine_did_not_start">المحرك مشتغلش</string>
     <string name="msg_could_not_decode">مش قادر أفتح الصورة</string>
     <string name="msg_open_corners_mark">افتح الأركان وحدّد الرقعة على الصورة</string>
@@ -230,6 +230,6 @@
     <string name="issue_insufficient_material">مش فاضل قطع كفاية للوصول لمات</string>
     <string name="color_white">الأبيض</string>
     <string name="color_black">الأسود</string>
-    <string name="score_mate">مات في %1$d نقلة — الفوز لـ%2$s</string>
+    <string name="score_mate">مات في %1$s نقلة — الفوز لـ%2$s</string>
     <string name="score_none">-</string>
 </resources>
