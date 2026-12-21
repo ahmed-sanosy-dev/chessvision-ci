@@ -21,7 +21,7 @@ public class ReadOne {
         System.out.println("synthetic bank size = " + SyntheticTemplates.INSTANCE.getBank().getSize());
         BoardQuad quad = BoardQuad.Companion.square(x, y, side);
         PieceClassifier classifier = new PieceClassifier(new TemplateBank());
-        var outcome = BoardReader.INSTANCE.readOutcome(luma, classifier, null, quad, null, false);
+        var outcome = BoardReader.INSTANCE.readOutcome(luma, classifier, null, quad, null, false, null);
         RecognitionResult r = outcome.getFirst();
         if (r == null) { System.out.println("no read: " + outcome.getSecond()); return; }
         System.out.println("image " + w + "x" + h + " quad " + x + "," + y + " side " + side);

@@ -60,7 +60,7 @@ public class Gate {
         } else {
             System.out.println("  manual corners: " + manual);
         }
-        var pair = BoardReader.INSTANCE.readOutcome(image, new PieceClassifier(bank), null, forced, null, false);
+        var pair = BoardReader.INSTANCE.readOutcome(image, new PieceClassifier(bank), null, forced, null, false, null);
         RecognitionResult r = pair.getFirst();
         if (r == null) { System.out.println("  read refused: " + pair.getSecond()); return; }
         Board expected = Board.Companion.fromFen(shot.fen());

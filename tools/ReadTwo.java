@@ -13,7 +13,7 @@ public class ReadTwo {
             int w = img.getWidth(), h = img.getHeight();
             LumaImage luma = LumaImage.Companion.fromArgb(img.getRGB(0,0,w,h,null,0,w), w, h);
             var det = BoardDetector.INSTANCE.detect(luma);
-            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, null, det == null ? null : det.getQuad(), null, false);
+            var out = BoardReader.INSTANCE.readOutcome(luma, classifier, null, det == null ? null : det.getQuad(), null, false, null);
             RecognitionResult r = out.getFirst();
             System.out.println(new File(path).getName() + " -> " + (r == null ? "null" : r.getBoard().getFen())
                 + "  legal=" + (r != null && r.getLegal()) + "  bank=" + classifier.bankSize() + "  (" + out.getSecond() + ")");

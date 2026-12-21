@@ -214,6 +214,17 @@ object BoardReader {
         // snapped patches the reader actually samples, which made a bank fail to read the very frame it was
         // learned from (measured: 0.742 agreement, and a black king on e1 of its own frame).
         val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
+        // Hand-placed corners are taken on trust: the read path marks a forced quad "manual corners" and
+        // never checks it. A grid a quarter cell off still learns and verifies perfectly against itself
+        // (measured: agreement 1.000 on the shifted grid, then 57/64 once the same frame is read on the
+        // correct one), so the corners are checked against the board's own lines before anything is learned.
+        val fitted = GridLines.find(image, snapped, strict = false).fit?.quad
+        if (fitted != null) {
+            val cell = snapped.sideEstimate / 8f
+            val offX = kotlin.math.abs(fitted.centerX() - snapped.centerX())
+            val offY = kotlin.math.abs(fitted.centerY() - snapped.centerY())
+            if (offX > cell / 8f || offY > cell / 8f) return 0 to 0f
+        }
         val patches = samplePatches(image, snapped)
         val (lightMean, darkMean) = assignBackgrounds(patches)
         val learned = classifier.learnFromConfirmedBoard(patches, board, lightMean, darkMean)
