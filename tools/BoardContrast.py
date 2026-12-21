@@ -367,7 +367,9 @@ def main():
         return 2
 
     lines, unreadable = [], 0
-    fill_alone_ok = outline_ok = 0
+    total_pieces = sum(1 for row in grid for p in row if p)
+    measured = read = 0
+    by_fill_only = by_outline_only = by_both = 0
     seen_white_on_light = seen_black_on_dark = False
 
     for row in range(8):
@@ -443,15 +445,20 @@ def main():
             # What matters is that the piece's own colour is still there in a real amount, not that it dominates:
             # a thin glyph like the bishop is mostly ring at the edges and that is fine as long as it reads.
             fill_share = len(fill_px) / float(w * h)
+            measured += 1
             fill_ok = fill_ratio >= MIN_RATIO
             ring_ok = outline is not None and outline_ratio >= MIN_RATIO and outline_vs_fill >= MIN_RATIO \
                 and stroke >= MIN_STROKE_PX and len(fill_px) >= MIN_FILL_PX
-            if fill_ok:
-                fill_alone_ok += 1
-            if ring_ok:
-                outline_ok += 1
             ok = fill_ok or ring_ok
-            if not ok:
+            if ok:
+                read += 1
+                if fill_ok and ring_ok:
+                    by_both += 1
+                elif fill_ok:
+                    by_fill_only += 1
+                else:
+                    by_outline_only += 1
+            else:
                 unreadable += 1
             lines.append("%s  %s %s  square=#%02X%02X%02X fill=#%02X%02X%02X fill=%.2f  "
                          "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx cover=%.0f%% fill_px=%d  %s" % (
@@ -463,8 +470,14 @@ def main():
     head = ["board contrast on %s, rect %s, min %.1f:1, outline at least %d px" % (
         shot.split("/")[-1], rect, MIN_RATIO, MIN_STROKE_PX)]
     lines = head + lines
-    lines.append("pieces read by their own fill: %d, by the outline: %d, unreadable: %d" % (
-        fill_alone_ok, outline_ok, unreadable))
+    # Counted per piece, against the FEN. The first version added a "read by fill" tally and a "read by outline"
+    # tally, so a piece that satisfied both was counted twice and 32 pieces read as 48.
+    lines.append("%d of %d pieces in the FEN were measured and read (fill alone %d, outline alone %d, both %d); "
+                 "unreadable %d" % (read, total_pieces, by_fill_only, by_outline_only, by_both, unreadable))
+    if measured != total_pieces:
+        lines.append("PIECE COUNT MISMATCH: the FEN has %d pieces, %d were found on screen" % (
+            total_pieces, measured))
+        unreadable += 1
     if not (seen_white_on_light and seen_black_on_dark):
         lines.append("COVERAGE GAP: needs a white piece on a light square and a black piece on a dark square "
                      "(white_on_light=%s black_on_dark=%s)" % (seen_white_on_light, seen_black_on_dark))
