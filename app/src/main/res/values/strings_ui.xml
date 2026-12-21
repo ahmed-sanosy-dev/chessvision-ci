@@ -189,4 +189,21 @@
     <string name="label_reading_board">Reading the board...</string>
     <string name="label_board_reads_ok">The board reads correctly - save the corners</string>
     <string name="label_board_not_readable">Not readable like this - resize the frame until the squares line up</string>
+    <string name="msg_setup_frame_not_saved">Could not save the setup frame. Try again.</string>
+    <string name="msg_templates_loaded">Loaded the templates taught for this board theme.</string>
+    <string name="msg_invalid_fen">That is not a valid FEN.</string>
+    <string name="msg_not_legal_position">Not a legal position: %1$s</string>
+    <string name="msg_import_or_capture_first">Import a picture or start capture first.</string>
+    <string name="msg_templates_saved_check">Saved %1$d templates, read back %2$d%% on this board. Check the confirmed board itself: the check cannot tell a wrong piece from a right one.</string>
+    <string name="msg_templates_saved">Saved %1$d templates, read back %2$d%% on this board.</string>
+    <string name="msg_start_capture_board_first">Start capture and show a board first.</string>
+    <string name="msg_templates_cleared">Piece templates cleared.</string>
+    <string name="msg_start_capture_start_first">Start capture and show the starting position first.</string>
+    <string name="msg_session_saved">Session saved to history.</string>
+    <string name="msg_corners_cleared">Board corners cleared - detection is automatic again.</string>
+    <string name="templates_none_learned">No templates learned yet</string>
+    <string name="stored_moves_count">%1$d stored moves</string>
+    <string name="label_analysing">Analysing...</string>
+    <string name="label_engine_not_ready">Engine not ready: %1$s</string>
+    <string name="label_best_depth">Best move: %1$s · depth %2$d</string>
 </resources>

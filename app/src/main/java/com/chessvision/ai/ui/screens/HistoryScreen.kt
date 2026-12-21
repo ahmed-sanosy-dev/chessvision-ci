@@ -79,7 +79,7 @@ fun HistoryScreen(vm: MainViewModel, onOpenEntry: (Long) -> Unit) {
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${entry.moveCount} stored moves", color = ChessColors.TextSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.stored_moves_count, entry.moveCount), color = ChessColors.TextSecondary, fontSize = 11.sp)
                                 Spacer(Modifier.weight(1f))
                                 OutlinedButton(onClick = { vm.deleteGame(entry.id) }) { Text(stringResource(R.string.delete)) }
                             }
