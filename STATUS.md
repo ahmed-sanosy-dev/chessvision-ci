@@ -1575,3 +1575,10 @@ that the snap may not move a corner by more than an eighth of a cell:
 
 The flat and brown boards still teach 32 templates at agreement 1.000, so the check is not refusing good
 frames.
+
+## DoD-1's missing half: the layer hide exists but has never been seen working (21 Dec, 05:10)
+`CaptureService.acquireCleanFrame` hides the drawing layer for the captured frame (alpha 0, the queued frame
+discarded, a bounded 150 ms wait for a fresh one, then the layer restored), which is the right shape. It has
+no test, and it cannot be captured end to end on this emulator because every MediaProjection frame there is
+black (measured: mean=0 on every frame of every run). So the hide is implemented and unverified, and that is
+what stands between the project and DoD-1.
