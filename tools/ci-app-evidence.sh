@@ -89,11 +89,21 @@ if launch_app; then
   # Start capture so the blank-frame panel is actually exercised. The consent dialog's wording varies by
   # platform version, so the same labels CaptureReadTest uses are tried in turn, polling for up to 20 s.
   tap_text "ابدأ التقاط الشاشة" || true
+  # Only the MediaProjection dialog's own labels are tapped. A generic "Allow" matched the system settings
+  # list instead and left the run on the "Display over other apps" page (measured: screen-3a-capturing.png in
+  # run 50734306747 was that settings screen), so the app was never photographed capturing.
   CONSENTED=0
   for i in $(seq 1 20); do
-    if tap_text "Start now" || tap_text "Allow" || tap_text "Entire screen" || tap_text "Start"; then
+    if tap_text "Start now" || tap_text "Entire screen"; then
       CONSENTED=1
       break
+    fi
+    # If a settings page opened by mistake, leave it.
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml artifacts/ui.xml >/dev/null 2>&1 || true
+    if grep -q 'text="Display over other apps"' artifacts/ui.xml 2>/dev/null; then
+      adb shell input keyevent KEYCODE_BACK || true
+      sleep 2
     fi
     sleep 1
   done
