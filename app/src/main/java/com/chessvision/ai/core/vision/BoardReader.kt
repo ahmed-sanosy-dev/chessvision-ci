@@ -24,6 +24,12 @@ data class RecognitionResult(
     /** False when the grid could not be trusted and the read must not be used. */
     val gridOk: Boolean = true,
     val gridReason: String = "ok",
+    /**
+     * False when the corners were used but the board's own lattice could not confirm them. The read is still
+     * published, because refusing it was measured to break a real app's board, but it must not be presented as
+     * confirmed: the user has to be told the corners are unverified.
+     */
+    val gridConfirmed: Boolean = true,
     val gridGapCv: Float = 0f,
     val gridSquareness: Float = 0f,
 )
@@ -37,6 +43,9 @@ data class RecognitionResult(
  * not visible in the picture.
  */
 object BoardReader {
+
+    /** The reason a read carries when the corners were used but no lattice could confirm them. */
+    const val UNCONFIRMED_GRID = "snapped; the board's lattice could not confirm it"
 
     fun samplePatches(
         image: LumaImage,
@@ -268,7 +277,7 @@ object BoardReader {
         // before is refused by this check, so refusing here would break the app's main path). A learn refuses,
         // because a bank built on a grid nobody can confirm is wrong for every later frame.
         return if (strictWhenNoFit) null to "the corners are not on the board's grid"
-        else snapped to "snapped; the board's lattice could not confirm it"
+        else snapped to UNCONFIRMED_GRID
     }
 
     fun readOutcome(
@@ -535,6 +544,7 @@ object BoardReader {
             legalProblems = bestProblems,
             gridOk = aligned.ok,
             gridReason = aligned.reason,
+            gridConfirmed = aligned.reason != UNCONFIRMED_GRID,
             gridGapCv = aligned.gapCv,
             gridSquareness = aligned.squareness,
         ) to if (continuityOk) aligned.reason
