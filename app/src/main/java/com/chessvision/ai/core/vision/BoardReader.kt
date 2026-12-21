@@ -210,36 +210,53 @@ object BoardReader {
         quad: BoardQuad,
         board: Board,
     ): Pair<Int, Float> {
-        // Snap exactly as the read path does: templates learned from an unsnapped quad do not match the
-        // snapped patches the reader actually samples, which made a bank fail to read the very frame it was
-        // learned from (measured: 0.742 agreement, and a black king on e1 of its own frame).
-        val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
-        // Hand-placed corners are taken on trust: the read path marks a forced quad "manual corners" and
-        // never checks it. A grid a quarter cell off still learns and verifies perfectly against itself
-        // (measured: agreement 1.000 on the shifted grid, then 57/64 once the same frame is read on the
-        // correct one), so the corners are checked against the board's own lines before anything is learned.
-        // Everything downstream has to use the snapped grid, and a corner that the snap had to move far is
-        // not a corner on this board: measured on the grey start screen, the placed quad sat 59.5 px (1.02
-        // cells) off the board's own lattice, and learning there produced templates that read a different
-        // board filed under the same key at 0/64.
-        if (Tuning.float("cv.snapCorners", 2f) > 0f) {
-            val movedX = kotlin.math.abs(snapped.centerX() - quad.centerX())
-            val movedY = kotlin.math.abs(snapped.centerY() - quad.centerY())
-            val cellSize = snapped.sideEstimate / 8f
-            if (movedX > cellSize / 8f || movedY > cellSize / 8f) return 0 to 0f
-        }
-        val fitted = GridLines.find(image, snapped, strict = false).fit?.quad
-        if (fitted != null) {
-            val cell = snapped.sideEstimate / 8f
-            val offX = kotlin.math.abs(fitted.centerX() - snapped.centerX())
-            val offY = kotlin.math.abs(fitted.centerY() - snapped.centerY())
-            if (offX > cell / 8f || offY > cell / 8f) return 0 to 0f
-        }
+        // Templates learned from an unsnapped quad do not match the snapped patches the reader samples, which
+        // made a bank fail to read the very frame it was learned from (measured: 0.742 agreement, and a black
+        // king on e1 of its own frame). settleQuad does that snapping and then checks the result; it is given
+        // the corners as placed, because snapping an already snapped quad makes the shift look like zero and
+        // the check would pass anything (measured: a 25% shift learned 32 templates that read 57/64).
+        val snapped = settleQuad(image, quad).first ?: return 0 to 0f
         val patches = samplePatches(image, snapped)
         val (lightMean, darkMean) = assignBackgrounds(patches)
         val learned = classifier.learnFromConfirmedBoard(patches, board, lightMean, darkMean)
         val agreement = classifier.verifyBank(patches, board, lightMean, darkMean)
         return learned to agreement
+    }
+
+    /**
+     * The grid a read or a learn may actually use: the placed quad snapped to the board's own lines, and then
+     * checked. Null when the grid cannot be vouched for, with the reason in the second element.
+     *
+     * The rule, measured: the snap may not move a corner by half a cell or more; when the board's lattice can
+     * be fitted at all, its gaps have to be even and it has to agree with the snapped quad; and when no
+     * lattice fits, the corners have to have been within an eighth of a cell already, because then there is
+     * nothing else to check them against (measured: a 25% shift with no lattice fit learned 32 templates at
+     * agreement 1.000 and read 57/64 afterwards).
+     */
+    fun settleQuad(image: LumaImage, quad: BoardQuad): Pair<BoardQuad?, String> {
+        val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
+        val cell = snapped.sideEstimate / 8f
+        val moved = maxOf(
+            kotlin.math.abs(snapped.centerX() - quad.centerX()),
+            kotlin.math.abs(snapped.centerY() - quad.centerY()),
+        )
+        if (moved >= cell / 2f) {
+            return null to "the corners are ${(moved / cell).toInt()} cells off the board's grid"
+        }
+        val fit = GridLines.find(image, snapped, strict = false).fit
+        if (fit == null) {
+            return if (moved <= cell / 8f) snapped to "snapped, no lattice to check it against"
+            else null to "the corners are not on the board's grid and no grid could be fitted to check them"
+        }
+        if (fit.gapCvX > GridLines.MAX_GAP_CV || fit.gapCvY > GridLines.MAX_GAP_CV) {
+            return null to "the board's lines are not evenly spaced"
+        }
+        val offX = kotlin.math.abs(fit.quad.centerX() - snapped.centerX())
+        val offY = kotlin.math.abs(fit.quad.centerY() - snapped.centerY())
+        if (offX >= cell / 2f || offY >= cell / 2f) {
+            return null to "the corners are not on the board's grid"
+        }
+        return snapped to "snapped onto the board's grid"
     }
 
     fun readOutcome(
