@@ -122,6 +122,31 @@ fun LiveScreen(
             Spacer(Modifier.height(12.dp))
         }
 
+        // Capture running but nothing arriving: say so, and point at the import route that does work. Showing
+        // an empty board here would read as "the app read a board and found no pieces".
+        if (capture.active && capture.blankFrames >= 6) {
+            Panel(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        stringResource(R.string.capture_blank_title),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        color = ChessColors.Amber,
+                    )
+                    Text(
+                        stringResource(R.string.capture_blank_body),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = ChessColors.TextSecondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = onOpenReview, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.teach_by_correcting), maxLines = 2)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         if (!capture.active) {
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Column {

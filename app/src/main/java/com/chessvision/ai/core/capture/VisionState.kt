@@ -19,6 +19,11 @@ class VisionState {
         val lastFrameMillis: Long = 0,
         val error: String? = null,
         val paused: Boolean = false,
+        /**
+         * Frames in a row that came back empty or black. A device or an Android build that will not hand over
+         * screen content looks exactly like this, and the user has to be told rather than shown an empty board.
+         */
+        val blankFrames: Int = 0,
     )
 
     val capture = MutableStateFlow(Capture())

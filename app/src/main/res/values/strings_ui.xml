@@ -50,6 +50,8 @@
     <string name="home_subtitle">Reads the board on your screen, converts it to FEN, and analyses it locally with Stockfish.</string>
     <string name="screen_capture_active">Screen capture active</string>
     <string name="screen_capture_off">Screen capture off</string>
+    <string name="capture_blank_title">The screen is not sending a picture</string>
+    <string name="capture_blank_body">Capture is running but every frame arrives empty. Some devices and Android builds do not hand over screen content. Import a screenshot instead, and the board will be read from it.</string>
     <string name="live_badge">LIVE</string>
     <string name="frames_analysed">Frames analysed</string>
     <string name="last_frame">Last frame</string>
