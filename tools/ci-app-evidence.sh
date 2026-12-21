@@ -78,7 +78,9 @@ EOF
       echo "training dialog button not found in the accessibility tree"
     fi
     sleep 3
-    adb shell input tap $((W * 632 / 1080)) $((H * 2157 / 2400)) || true
+    # The tab bar, measured from the review-tab still (run 50719974253): مباشر sits at x 520, y 1451 of a
+    # 719x1598 image, which is 781,2180 on a 1080x2400 screen. The earlier x landed on مراجعة instead.
+    adb shell input tap $((W * 781 / 1080)) $((H * 2180 / 2400)) || true
     sleep 4
     timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
   fi
