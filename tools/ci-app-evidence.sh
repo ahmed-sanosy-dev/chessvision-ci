@@ -141,10 +141,23 @@ if launch_app; then
   sleep 3
   # Analyse the position the reader produced: this is the proof that the chain runs to the engine and shows
   # its answer on screen, not just that a board was read.
-  # The button on the review screen reads "تحليل" (analyse); "تحليل الوضع" is the Live tab's label.
+  # The analysis panel sits below the board and Compose only composes what is on screen, so the button is not
+  # in the accessibility tree at all until the page is scrolled (measured: "no tappable node with text تحليل",
+  # and the poll below then read the missing panel as "analysed"). Scroll it into view first.
+  for i in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui-pre.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui-pre.xml artifacts/ui-pre.xml >/dev/null 2>&1 || true
+    if grep -q 'text="تحليل"' artifacts/ui-pre.xml 2>/dev/null; then
+      break
+    fi
+    adb shell input swipe 540 1700 540 900 300 || true
+    sleep 1
+  done
+  adb exec-out screencap -p > artifacts/screen-3b2-pre-analysis.png || true
   tap_text "تحليل" || true
-  # Wait for the engine to answer: poll the tree for the analysis panel leaving "متحللتش" (not analysed).
-  for i in 1 2 3 4 5 6 7 8; do
+  # Wait for the engine to answer. Success is the panel showing "أفضل نقلة" with "متحللتش" gone; a panel that
+  # is simply not on screen is not an answer, which is why both halves are checked.
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     sleep 4
     adb shell uiautomator dump /sdcard/ui-probe.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui-probe.xml artifacts/ui-probe.xml >/dev/null 2>&1 || true
@@ -153,22 +166,17 @@ if launch_app; then
       grep -o 'text="المحرك مش جاهز[^"]*"' artifacts/ui-probe.xml | head -2
       break
     fi
-    if ! grep -q "متحللتش" artifacts/ui-probe.xml 2>/dev/null; then
+    if grep -q "أفضل نقلة" artifacts/ui-probe.xml 2>/dev/null && ! grep -q "متحللتش" artifacts/ui-probe.xml 2>/dev/null; then
       echo "analysis answered after $((i * 4))s"
+      grep -o 'text="أفضل نقلة[^"]*"' artifacts/ui-probe.xml | head -2
       break
     fi
     if [ "$i" = "4" ]; then
-      # Second attempt: the first tap may have landed before the panel was laid out.
+      # Second attempt: the first tap may have landed while the panel was still laying out.
       tap_text "تحليل" || true
     fi
   done
-  # The engine panel sits below the board: without scrolling, the still shows a FEN and no analysis, which
-  # reads as "the analysis never appeared". Scroll until the panel is on screen.
-  for i in 1 2 3; do
-    adb shell input swipe 360 1400 360 700 300 || true
-    sleep 1
-  done
-  sleep 2
+  sleep 1
   timeout 30 adb exec-out screencap -p > artifacts/screen-3c-review.png || true
   adb shell uiautomator dump /sdcard/ui-review.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui-review.xml artifacts/ui-review.xml >/dev/null 2>&1 || true
