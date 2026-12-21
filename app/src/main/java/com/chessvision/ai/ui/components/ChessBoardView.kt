@@ -116,7 +116,9 @@ fun ChessBoardView(
                                 text = piece.glyph,
                                 style = glyphStyle.copy(
                                     color = outline,
-                                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f),
+                                    // Double width, drawn behind the fill: half of it lands outside the glyph and the fill stays
+                                    // whole. A centred 4f stroke would eat 2px of the piece itself.
+                                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 8f),
                                 ),
                             )
                             Text(text = piece.glyph, style = glyphStyle.copy(color = fill))
