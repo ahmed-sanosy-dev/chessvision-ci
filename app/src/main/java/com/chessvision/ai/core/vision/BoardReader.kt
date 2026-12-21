@@ -233,7 +233,11 @@ object BoardReader {
      * nothing else to check them against (measured: a 25% shift with no lattice fit learned 32 templates at
      * agreement 1.000 and read 57/64 afterwards).
      */
-    fun settleQuad(image: LumaImage, quad: BoardQuad): Pair<BoardQuad?, String> {
+    fun settleQuad(
+        image: LumaImage,
+        quad: BoardQuad,
+        strictWhenNoFit: Boolean = true,
+    ): Pair<BoardQuad?, String> {
         val snapped = if (Tuning.float("cv.snapCorners", 2f) <= 0f) quad else QuadSnapper.snapPhase(image, quad).quad
         val cell = snapped.sideEstimate / 8f
         val moved = maxOf(
@@ -245,18 +249,26 @@ object BoardReader {
         }
         val fit = GridLines.find(image, snapped, strict = false).fit
         if (fit == null) {
-            return if (moved <= cell / 8f) snapped to "snapped, no lattice to check it against"
+            // With no lattice to compare against, the only evidence is how far the snap had to move. A learn
+            // needs the tighter limit because a bank learned on a shifted grid is wrong for every later frame;
+            // a read can live with the looser one, since the detector's own estimate is often a few pixels out
+            // and refusing it would refuse the app's main path (measured: RealAppReadTest produced nothing
+            // with the tighter limit).
+            val limit = if (strictWhenNoFit) cell / 8f else cell / 2f
+            return if (moved <= limit) snapped to "snapped, no lattice to check it against"
             else null to "the corners are not on the board's grid and no grid could be fitted to check them"
         }
-        if (fit.gapCvX > GridLines.MAX_GAP_CV || fit.gapCvY > GridLines.MAX_GAP_CV) {
-            return null to "the board's lines are not evenly spaced"
-        }
+        val evenGaps = fit.gapCvX <= GridLines.MAX_GAP_CV && fit.gapCvY <= GridLines.MAX_GAP_CV
         val offX = kotlin.math.abs(fit.quad.centerX() - snapped.centerX())
         val offY = kotlin.math.abs(fit.quad.centerY() - snapped.centerY())
-        if (offX >= cell / 2f || offY >= cell / 2f) {
-            return null to "the corners are not on the board's grid"
-        }
-        return snapped to "snapped onto the board's grid"
+        val agrees = evenGaps && offX < cell / 2f && offY < cell / 2f
+        if (agrees) return snapped to "snapped onto the board's grid"
+        // A read keeps the snapped quad and records why the lattice could not confirm it: the fitter is not
+        // reliable enough on a real app's board to refuse a read it used to make (measured: a frame that read
+        // before is refused by this check, so refusing here would break the app's main path). A learn refuses,
+        // because a bank built on a grid nobody can confirm is wrong for every later frame.
+        return if (strictWhenNoFit) null to "the corners are not on the board's grid"
+        else snapped to "snapped; the board's lattice could not confirm it"
     }
 
     fun readOutcome(
@@ -341,7 +353,7 @@ object BoardReader {
             // actually has and then checked, exactly as the learn path does: a forced quad used to be marked
             // "manual corners" with gridOk=true and no check at all, which let a grid a quarter cell off read
             // and publish a board that was 57/64 right (P0-1, P0-2).
-            val settled = settleQuad(image, forcedQuad)
+            val settled = settleQuad(image, forcedQuad, strictWhenNoFit = false)
             val quad = settled.first ?: return null to settled.second
             GridAligner.AlignResult(quad, true, settled.second)
         } else {
