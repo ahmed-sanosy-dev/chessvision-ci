@@ -206,4 +206,15 @@
     <string name="label_analysing">Analysing...</string>
     <string name="label_engine_not_ready">Engine not ready: %1$s</string>
     <string name="label_best_depth">Best move: %1$s · depth %2$d</string>
+    <string name="msg_engine_did_not_start">The engine did not start.</string>
+    <string name="msg_could_not_decode">Could not open the image.</string>
+    <string name="msg_open_corners_mark">Open Corners and mark the board on the picture.</string>
+    <string name="msg_board_recognised_confidence">Board recognised with %1$d%% confidence</string>
+    <string name="msg_board_recognised_unsure">Board recognised - %1$d squares need a look</string>
+    <string name="msg_import_failed">Import failed.</string>
+    <string name="msg_learn_not_saved_corners">Not saved: the corners do not sit on the board grid. Move them onto the outer squares of the board and try again.</string>
+    <string name="msg_learn_not_saved_readback">Not saved: the templates read this board back at %1$d%% and every square has to match the board you confirmed (100%%). Teach from a clearer frame of the same board.</string>
+    <string name="msg_learn_not_saved_worse">Not saved: this board theme already has templates that read it better (%1$d%% against %2$d%%).</string>
+    <string name="msg_templates_check_note">Check the confirmed board itself: the check cannot tell a wrong piece from a right one.</string>
+    <string name="history_review_title">Review %1$s</string>
 </resources>

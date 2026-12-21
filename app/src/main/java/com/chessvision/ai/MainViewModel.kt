@@ -195,7 +195,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startEngine() {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = container.engine.ensureStarted()
-            if (!ok) _message.value = container.engine.state.value.error ?: "Engine did not start"
+            if (!ok) _message.value = container.engine.state.value.error ?: getApplication<Application>().getString(R.string.msg_engine_did_not_start)
         }
     }
 
@@ -241,7 +241,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val scale = max(1, max(bounds.outWidth, bounds.outHeight) / 1400)
                     val options = BitmapFactory.Options().apply { inSampleSize = scale }
                     val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-                        ?: error("Could not decode the image")
+                        ?: error(getApplication<Application>().getString(R.string.msg_could_not_decode))
                     val argb = IntArray(bitmap.width * bitmap.height)
                     bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                     val luma = LumaImage.fromArgb(argb, bitmap.width, bitmap.height)
@@ -262,7 +262,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     // the review screen point at them: the reason comes from the reader, the squares from the
                     // classifier's own doubts.
                     _message.value = if (unsure.isEmpty()) {
-                        "Open Corners to mark the board on the screenshot"
+                        getApplication<Application>().getString(R.string.msg_open_corners_mark)
                     } else {
                         "مش قادر أقرا اللوحة — ${unsure.size} خانة مش واضحة. افتح المراجعة عليهم. ($reason)"
                     }
@@ -282,11 +282,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _message.value = when {
                     cornersUnconfirmed ->
                         "الأركان مش متأكدة — راجعها لو الأرقام غلط. القراءة اتعملت بـ${(imported.result.confidence * 100).toInt()}% ثقة"
-                    unsure == 0 -> "Board recognised with ${(imported.result.confidence * 100).toInt()}% confidence"
-                    else -> "Board recognised - $unsure squares need a look"
+                    unsure == 0 -> getApplication<Application>().getString(R.string.msg_board_recognised_confidence, (imported.result.confidence * 100).toInt())
+                    else -> getApplication<Application>().getString(R.string.msg_board_recognised_unsure, unsure)
                 }
             }.onFailure { error ->
-                _message.value = error.message ?: "Import failed"
+                _message.value = error.message ?: getApplication<Application>().getString(R.string.msg_import_failed)
             }
         }
     }
@@ -373,20 +373,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (agreement == 0f) {
             container.templateBank.clear()
             android.util.Log.i("CVLEARN", "refused theme=$themeKey new=0 previous=${previousRead ?: "none"} reason=corners")
-            return "Not saved: the corners do not sit on the board's grid. Move them onto the board's " +
-                "outer squares and try again."
+            return getApplication<Application>().getString(R.string.msg_learn_not_saved_corners)
         }
         if (agreement < 1f) {
             container.templateBank.clear()
             android.util.Log.i("CVLEARN", "refused theme=$themeKey new=$agreement previous=${previousRead ?: "none"} reason=read-back")
-            return "Not saved: the templates read this board back at ${(agreement * 100).toInt()}% and every " +
-                "square has to match the board you confirmed (100%). Teach from a clearer frame of the same board."
+            return getApplication<Application>().getString(R.string.msg_learn_not_saved_readback, (agreement * 100).toInt())
         }
         if (previousRead != null && previousRead > agreement) {
             container.templateBank.clear()
             android.util.Log.i("CVLEARN", "refused theme=$themeKey new=$agreement previous=$previousRead reason=worse")
-            return "Not saved: this board theme already has templates that read it better " +
-                "(${(previousRead * 100).toInt()}% against ${(agreement * 100).toInt()}%)."
+            return getApplication<Application>().getString(R.string.msg_learn_not_saved_worse, (previousRead * 100).toInt(), (agreement * 100).toInt())
         }
         return null
     }
@@ -458,7 +455,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "saved theme=$themeKey previous=${previousRead ?: "none"} new=$agreement learned=$learned",
             )
             _message.value = getApplication<Application>().getString(R.string.msg_templates_saved, learned, (agreement * 100).toInt()) +
-                "Check the confirmed board itself: the check cannot tell a wrong piece from a right one."
+                getApplication<Application>().getString(R.string.msg_templates_check_note)
             if (learned > 0 && image === _guideImage.value) {
                 advanceGuide(3)
                 _guideImage.value = null
@@ -520,7 +517,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val now = System.currentTimeMillis()
             val gameId = container.database.games().insert(
                 GameEntity(
-                    title = "Review ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now))}",
+                    title = getApplication<Application>().getString(R.string.history_review_title, java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now))),
                     createdAt = now,
                     updatedAt = now,
                     startFen = board.fen,
