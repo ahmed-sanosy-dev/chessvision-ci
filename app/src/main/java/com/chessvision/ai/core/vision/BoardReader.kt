@@ -228,6 +228,7 @@ object BoardReader {
         forcedQuad: BoardQuad? = null,
         forcedRotation: Int? = null,
         requireGrid: Boolean = true,
+        unsureOut: MutableList<Int>? = null,
     ): Pair<RecognitionResult?, String> =
         readInternal(image, classifier, previous, forcedQuad, forcedRotation, requireGrid)
 
@@ -240,6 +241,21 @@ object BoardReader {
         requireGrid: Boolean = true,
     ): RecognitionResult? = readInternal(image, classifier, previous, forcedQuad, forcedRotation, requireGrid).first
 
+    /**
+     * The same read as [readOutcome], and when the position is refused it also hands back the squares the
+     * classifier was not sure about, so the caller can point at them instead of saying only "not readable".
+     */
+    fun readOutcomeWithUnsure(
+        image: LumaImage,
+        classifier: PieceClassifier,
+        previous: Board? = null,
+        forcedQuad: BoardQuad? = null,
+        forcedRotation: Int? = null,
+        requireGrid: Boolean = true,
+        unsure: MutableList<Int>,
+    ): Pair<RecognitionResult?, String> =
+        readInternal(image, classifier, previous, forcedQuad, forcedRotation, requireGrid, unsure)
+
     private fun readInternal(
         image: LumaImage,
         classifier: PieceClassifier,
@@ -247,6 +263,7 @@ object BoardReader {
         forcedQuad: BoardQuad?,
         forcedRotation: Int?,
         requireGrid: Boolean,
+        unsureOut: MutableList<Int>? = null,
     ): Pair<RecognitionResult?, String> {
         val detection = if (forcedQuad != null) {
             // Order matters: snap first, then verify, then read. Verifying the raw tap first is what
@@ -380,7 +397,15 @@ object BoardReader {
         // A board nobody can play is not a reading, it is a guess dressed as one. If no rotation
         // produced a position that could exist on a chessboard, the caller gets nothing and a reason
         // instead of a FEN: a wrong FEN is worse than no FEN, because it looks like an answer.
+        // The squares the classifier could not name or was unsure about, known before the legality gate so a
+        // refused board can still point at them.
+        val unsureSquares = readings
+            .filter { it.occupied && (it.type == null || it.needsReview) }
+            .map { squareFor(it.square, bestRotation) }
+            .distinct()
+            .sorted()
         if (!bestLegal) {
+            unsureOut?.addAll(unsureSquares)
             // A refused board is still the measurement that matters when tuning the classifier: the
             // refusal reason alone does not say which squares were wrong. Printed only on request.
             if (System.getProperty("cv.debugBoard") != null) {
@@ -441,6 +466,7 @@ object BoardReader {
         val unnamed = readings.filter { it.occupied && it.type == null }.map { squareFor(it.square, bestRotation) }
         val review = (readings.filter { it.occupied && it.needsReview }.map { squareFor(it.square, bestRotation) } + unnamed)
             .distinct()
+        unsureOut?.addAll(unsureSquares)
         return RecognitionResult(
             board = withTurn,
             quad = quad,
