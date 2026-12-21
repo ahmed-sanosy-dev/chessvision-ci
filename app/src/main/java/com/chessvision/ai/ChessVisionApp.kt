@@ -93,6 +93,10 @@ class AppContainer(application: Application) {
     }
 
     /** Loads the bank taught for [theme], if one exists. Returns whether a bank was found. */
+    /** The templates stored for a theme, decoded, without disturbing the bank the reader is using. */
+    suspend fun storedBankFor(theme: String): TemplateBank? =
+        runCatching { database.templates().load(theme) }.getOrNull()?.let { TemplateBank.decode(it.payload) }
+
     suspend fun loadTemplatesFor(theme: String): Boolean {
         if (theme == loadedTheme) return true
         val stored = runCatching { database.templates().load(theme) }.getOrNull() ?: return false
