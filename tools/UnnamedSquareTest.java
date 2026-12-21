@@ -33,10 +33,16 @@ public class UnnamedSquareTest {
         PieceClassifier classifier = new PieceClassifier(bank);
         var learned = BoardReader.INSTANCE.learnFromConfirmed(luma, classifier, quad, noKnights);
         System.out.println("learned " + learned.getFirst() + " templates, agreement " + learned.getSecond());
-        var outcome = BoardReader.INSTANCE.readOutcome(luma, classifier, null, quad, null, false);
+        var unsure = new java.util.ArrayList<Integer>();
+        var outcome = BoardReader.INSTANCE.readOutcomeWithUnsure(luma, classifier, null, quad, null, false, unsure);
         var result = outcome.getFirst();
         if (result == null) {
-            System.out.println("FAIL no read: " + outcome.getSecond());
+            // The refused read still has to say which squares it was unsure about (the parent's decision).
+            System.out.println("refused: " + outcome.getSecond());
+            System.out.println("squares the reader was unsure about: " + unsure.size() + " -> " + unsure);
+            System.out.println(unsure.isEmpty()
+                ? "FAIL a refused read carried no squares, so the UI can only say 'not readable'"
+                : "PASS the refusal carries " + unsure.size() + " squares the user can be pointed at");
             return;
         }
         var review = result.getSquaresNeedingReview();

@@ -55,6 +55,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val training = container.training.training
     val settings = container.settings.settings
 
+    /** Squares the reader could not read, kept so the UI can point at them instead of only saying "no". */
+    val unclearSquares = MutableStateFlow<List<Int>>(emptyList())
+
     private val _imported = MutableStateFlow<ImportedBoard?>(null)
     val imported: StateFlow<ImportedBoard?> = _imported.asStateFlow()
 
@@ -243,18 +246,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                     val luma = LumaImage.fromArgb(argb, bitmap.width, bitmap.height)
                     val classifier = PieceClassifier(container.templateBank)
-                    val result = BoardReader.read(luma, classifier, null)
-                    luma to result
+                    val unsure = mutableListOf<Int>()
+                    val (result, reason) = BoardReader.readOutcomeWithUnsure(luma, classifier, null, unsure = unsure)
+                    Triple(luma, result, if (result == null) unsure to reason else emptyList<Int>() to "")
+
                 }
             }
             _busy.value = false
-            outcome.onSuccess { (image, recognised) ->
+            outcome.onSuccess { (image, recognised, refused) ->
                 _importImage.value = image
                 if (recognised == null) {
                     _imported.value = null
-                    _message.value = "Open Corners to mark the board on the screenshot"
+                    val (unsure, reason) = refused
+                    // "Not readable" on its own reads as a broken app. Say which squares are unclear, and let
+                    // the review screen point at them: the reason comes from the reader, the squares from the
+                    // classifier's own doubts.
+                    _message.value = if (unsure.isEmpty()) {
+                        "Open Corners to mark the board on the screenshot"
+                    } else {
+                        "مش قادر أقرا اللوحة — ${unsure.size} خانة مش واضحة. افتح المراجعة عليهم. ($reason)"
+                    }
+                    unclearSquares.value = unsure
                     return@onSuccess
                 }
+                unclearSquares.value = emptyList()
                 val imported = ImportedBoard(image, recognised)
                 _imported.value = imported
                 _reviewBoard.value = imported.result.board
