@@ -58,6 +58,13 @@ data class BoardDetection(
  */
 object BoardDetector {
 
+    /** Weight of the quad's own border in the refinement score; the cell score is 0..1. */
+    private const val BORDER_WEIGHT = 0.6f
+
+    /** A luma step of this size across the border counts as a full border (typical board/background edge). */
+    private const val BORDER_REFERENCE = 40f
+
+
     private const val WORK_MAX_SIDE = 900
 
     fun detect(image: LumaImage): BoardDetection? {
@@ -130,8 +137,89 @@ object BoardDetector {
             }
         }
         val quad = bestQuad ?: return null
-        if (bestScore < 0.30f) return null
-        return BoardDetection(quad, bestScore, bestLight, bestDark)
+
+        // The coarse pass samples sizes on a x1.08 ramp and positions on a side/14 grid, so a board can sit
+        // a third of a cell away from every sample: on a real phone frame a 485 px board at (45, 218) was
+        // never sampled (nearest 470 at x = 34 or 67) and the whole frame came back "no board", while the
+        // same frame read 64/64 once its corners were given. So the winner is refined locally.
+        //
+        // The quad's own border is part of the score because a checkerboard repeats every cell: a quad
+        // shifted by one whole cell scores exactly as well as the right one, and only the step across the
+        // border separates them (measured on a wide crop: 0.9 cell off, then "White has 0 kings").
+        var refined = quad
+        var refinedScore = bestScore + BORDER_WEIGHT * boundaryStep(integral, quad.x0, quad.y0, quad.sideEstimate)
+        var refinedLight = bestLight
+        var refinedDark = bestDark
+        // The coarse winner can be a third of a cell off in position, so the walk starts a half cell wide
+        // and halves until it is below a pixel.
+        var step = max(1f, quad.sideEstimate / 16f)
+        while (step >= 0.5f) {
+            var improved = true
+            while (improved) {
+                improved = false
+                for (dx in floatArrayOf(-step, 0f, step)) {
+                    for (dy in floatArrayOf(-step, 0f, step)) {
+                        for (ds in floatArrayOf(-step, 0f, step)) {
+                            if (dx == 0f && dy == 0f && ds == 0f) continue
+                            val nx = refined.x0 + dx
+                            val ny = refined.y0 + dy
+                            val ns = refined.sideEstimate + ds
+                            if (nx < 0f || ny < 0f || nx + ns > image.width || ny + ns > image.height) continue
+                            if (ns / 8f < 3f) continue
+                            val scored = scoreSquare(integral, nx, ny, ns) ?: continue
+                            val total = scored.first + BORDER_WEIGHT * boundaryStep(integral, nx, ny, ns)
+                            if (total > refinedScore + 1e-4f) {
+                                refinedScore = total
+                                refined = BoardQuad.square(nx, ny, ns)
+                                refinedLight = scored.second
+                                refinedDark = scored.third
+                                improved = true
+                            }
+                        }
+                    }
+                }
+            }
+            step /= 2f
+        }
+        // The floor is applied to the refined score, not the coarse one: a board that the coarse grid only
+        // grazed can still be found by the refinement, and that was the whole point of adding it.
+        val cellScore = refinedScore - BORDER_WEIGHT * boundaryStep(integral, refined.x0, refined.y0, refined.sideEstimate)
+        if (cellScore < 0.30f) return null
+        return BoardDetection(refined, refinedScore, refinedLight, refinedDark)
+    }
+
+    /**
+     * How strongly the quad's own border separates it from what is around it, 0..1.
+     *
+     * A board's edge is a real step: its squares on one side, the app's background on the other. A quad
+     * shifted by a whole cell has the same 64 cells (the checkerboard repeats) but its border runs through
+     * the middle of the board, where the alternating squares average out to the same value on both sides.
+     */
+    private fun boundaryStep(integral: IntegralImage, x: Float, y: Float, side: Float): Float {
+        val band = max(1, (side * 0.02f).toInt())
+        val x0 = x.toInt()
+        val y0 = y.toInt()
+        val x1 = (x + side).toInt()
+        val y1 = (y + side).toInt()
+        fun bandMean(bx0: Int, by0: Int, bx1: Int, by1: Int): Float =
+            if (bx1 <= bx0 || by1 <= by0 || bx0 < 0 || by0 < 0 ||
+                bx1 > integral.width || by1 > integral.height
+            ) Float.NaN else integral.mean(bx0, by0, bx1, by1)
+        val pairs = arrayOf(
+            bandMean(x0, y0, x1, y0 + band) to bandMean(x0, y0 - band, x1, y0),
+            bandMean(x0, y1 - band, x1, y1) to bandMean(x0, y1, x1, y1 + band),
+            bandMean(x0, y0, x0 + band, y1) to bandMean(x0 - band, y0, x0, y1),
+            bandMean(x1 - band, y0, x1, y1) to bandMean(x1, y0, x1 + band, y1),
+        )
+        var sum = 0f
+        var count = 0
+        for ((inside, outside) in pairs) {
+            if (inside.isNaN() || outside.isNaN()) continue
+            sum += abs(inside - outside)
+            count++
+        }
+        if (count == 0) return 0f
+        return ((sum / count) / BORDER_REFERENCE).coerceIn(0f, 1f)
     }
 
     /**
