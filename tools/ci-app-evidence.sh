@@ -61,29 +61,35 @@ if launch_app; then
   SIZE=$(adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)
   W=${SIZE%x*}
   H=${SIZE#*x}
-  if [ -n "$W" ] && [ -n "$H" ]; then
-    # The training-only dialog sits over the tab bar until it is dismissed. A fixed tap at the dialog's
-    # coordinates missed (measured: screen-3b-live.png was byte-identical to the home still), so the button is
-    # located through the accessibility tree instead of guessed.
+  # Taps a node by its text, using the accessibility tree rather than guessed coordinates: a fixed tap at the
+  # dialog's position missed entirely (measured: screen-3b-live.png was byte-identical to the home still), and
+  # the tab bar is RTL, so the visual order is not the order the code thinks it is.
+  tap_text() {
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml artifacts/ui.xml >/dev/null 2>&1 || true
-    BUTTON=$(grep -o 'text="فهمت"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' artifacts/ui.xml 2>/dev/null | head -1)
-    if [ -n "$BUTTON" ]; then
-      read -r X1 Y1 X2 Y2 <<EOF
-$(echo "$BUTTON" | grep -o '[0-9]\+' | paste -sd' ' -)
-EOF
-      adb shell input tap $(((X1 + X2) / 2)) $(((Y1 + Y2) / 2)) || true
-      echo "dismissed the training dialog at $(((X1 + X2) / 2)),$(((Y1 + Y2) / 2))"
-    else
-      echo "training dialog button not found in the accessibility tree"
+    local bounds
+    bounds=$(grep -o "text=\"$1\"[^>]*bounds=\"\\[[0-9]*,[0-9]*\\]\\[[0-9]*,[0-9]*\\]\"" artifacts/ui.xml 2>/dev/null | head -1)
+    if [ -z "$bounds" ]; then
+      echo "no node with text $1 in the accessibility tree"
+      return 1
     fi
+    local x1 y1 x2 y2
+    x1=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | head -1 | tr -d '[]' | cut -d, -f1)
+    y1=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | head -1 | tr -d '[]' | cut -d, -f2)
+    x2=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | tail -1 | tr -d '[]' | cut -d, -f1)
+    y2=$(echo "$bounds" | grep -o '\[[0-9]*,[0-9]*\]' | tail -1 | tr -d '[]' | cut -d, -f2)
+    adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) || true
+    echo "tapped $1 at $(((x1 + x2) / 2)),$(((y1 + y2) / 2))"
     sleep 3
-    # The tab bar, measured from the review-tab still (run 50719974253): مباشر sits at x 520, y 1451 of a
-    # 719x1598 image, which is 781,2180 on a 1080x2400 screen. The earlier x landed on مراجعة instead.
-    adb shell input tap $((W * 781 / 1080)) $((H * 2180 / 2400)) || true
-    sleep 4
-    timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
-  fi
+  }
+  tap_text "فهمت" || true
+  # Live: the status line "pieces learned for this theme" lives here.
+  tap_text "مباشر" || true
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
+  # Review: the drawn board, which is where a mirrored board shows (the start position's pieces are symmetric,
+  # so the file labels a..h from the left are the tell).
+  tap_text "مراجعة" || true
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3c-review.png || true
 else
   # No app on screen: keep the still so the failure is visible, and say so in the artifacts.
   timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
