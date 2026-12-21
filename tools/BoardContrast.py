@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Measure the pieces as they are actually drawn, not as the palette says they should be.
+"""Measure the board as it is drawn, piece by piece, including the outline.
 
-The colour gate in ContrastTest only knows the token pairs someone remembered to list, and it said PASS while
-eight white pieces were invisible on the light squares (WhitePiece #F7FAFF on BoardLight #E8EDF4 = 1.12:1).
-This reads the board out of a screenshot: for every square that holds a piece it takes the square's own colour
-from the cell's border ring, takes the glyph colour from the pixels furthest from it, and requires a WCAG
-contrast of at least 3:1 between them.
+Two gates failed before this one. A list of colour pairs said PASS while eight white pieces were invisible on
+the light squares (WhitePiece #F7FAFF on BoardLight #E8EDF4 = 1.12:1). Then the first pixel version measured
+"the pixel furthest from the square", which after the outline existed became the outline, not the piece - the
+same hole moved one step along. So each cell is now split into its own colours: the square (from the cell's
+border ring), the piece fill, and the outline, each compared separately and reported as its own number.
 
-usage: BoardContrast.py screenshot.png "left,top,right,bottom" "<FEN placement>" [out.txt]
-Exit code 1 when any piece is below the bar.
+A piece is readable when the fill itself reaches 3:1 against its square, or when the outline does and is at
+least 2 px wide on the device. A white piece on a light square cannot reach 3:1 without turning the light
+square into a mid grey, so the outline is what carries it there; that is reported, not hidden.
+
+usage: BoardContrast.py shot.png "l,t,r,b" "<FEN>" [out.txt] [Theme.kt]
+exit 1 when any piece is unreadable.
 """
 import sys
 from collections import Counter
@@ -16,6 +20,8 @@ from collections import Counter
 from PIL import Image
 
 MIN_RATIO = 3.0
+MIN_STROKE_PX = 2
+TOLERANCE = 70.0
 
 
 def channel(c):
@@ -24,8 +30,7 @@ def channel(c):
 
 
 def luminance(rgb):
-    r, g, b = rgb
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
 
 
 def ratio(a, b):
@@ -34,10 +39,26 @@ def ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def dist(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
+
+
+def parse_theme(path):
+    import re
+    out = {}
+    try:
+        src = open(path, encoding="utf-8").read()
+    except OSError:
+        return out
+    for m in re.finditer(r"val (\w+) = Color\(0x([0-9A-Fa-f]{8})\)", src):
+        v = int(m.group(2), 16)
+        out[m.group(1)] = ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+    return out
+
+
 def pieces_from_fen(fen):
     grid = [[None] * 8 for _ in range(8)]
-    rows = fen.split(" ")[0].split("/")
-    for r, row in enumerate(rows):
+    for r, row in enumerate(fen.split(" ")[0].split("/")):
         c = 0
         for ch in row:
             if ch.isdigit():
@@ -52,56 +73,122 @@ def pieces_from_fen(fen):
 def main():
     shot, rect, fen = sys.argv[1], sys.argv[2], sys.argv[3]
     out_path = sys.argv[4] if len(sys.argv) > 4 else None
+    theme_path = sys.argv[5] if len(sys.argv) > 5 else "app/src/main/java/com/chessvision/ai/ui/theme/Theme.kt"
+    theme = parse_theme(theme_path)
+    white_fill = theme.get("WhitePiece", (247, 250, 255))
+    black_fill = theme.get("BlackPiece", (27, 34, 48))
+    outline_dark = theme.get("PieceOutlineDark", (10, 13, 19))
+    outline_light = theme.get("PieceOutlineLight", (247, 250, 255))
+
     left, top, right, bottom = [int(v) for v in rect.split(",")]
     img = Image.open(shot).convert("RGB")
     grid = pieces_from_fen(fen)
-    w = (right - left) / 8.0
-    h = (bottom - top) / 8.0
-    lines, failed = [], 0
+    cw = (right - left) / 8.0
+    ch = (bottom - top) / 8.0
+
+    lines, unreadable = [], 0
+    fill_alone_ok = outline_ok = 0
+    seen_white_on_light = seen_black_on_dark = False
+
     for row in range(8):
         for col in range(8):
             piece = grid[row][col]
-            x0, y0 = int(left + col * w), int(top + row * h)
-            x1, y1 = int(left + (col + 1) * w), int(top + (row + 1) * h)
+            if not piece:
+                continue
+            x0, y0 = int(left + col * cw), int(top + row * ch)
+            x1, y1 = int(left + (col + 1) * cw), int(top + (row + 1) * ch)
             cell = img.crop((x0, y0, x1, y1))
-            cw, ch = cell.size
+            w, h = cell.size
             ring = Counter()
-            inner = Counter()
-            for y in range(ch):
-                for x in range(cw):
-                    p = cell.getpixel((x, y))
-                    edge = x < cw * 0.12 or x > cw * 0.88 or y < ch * 0.12 or y > ch * 0.88
-                    (ring if edge else inner).putpixel if False else None
-                    if edge:
-                        ring[p] += 1
-                    else:
-                        inner[p] += 1
+            for y in range(h):
+                for x in range(w):
+                    if x < w * 0.12 or x > w * 0.88 or y < h * 0.12 or y > h * 0.88:
+                        ring[cell.getpixel((x, y))] += 1
             if not ring:
                 continue
-            background = ring.most_common(1)[0][0]
-            if not inner:
+            square = ring.most_common(1)[0][0]
+            is_white = piece.isupper()
+            fill_token = white_fill if is_white else black_fill
+            outline_token = outline_dark if is_white else outline_light
+            if is_white and luminance(square) > 0.6:
+                seen_white_on_light = True
+            if (not is_white) and luminance(square) < 0.3:
+                seen_black_on_dark = True
+
+            fill_px, outline_px = [], []
+            for y in range(int(h * 0.15), int(h * 0.85)):
+                for x in range(int(w * 0.15), int(w * 0.85)):
+                    p = cell.getpixel((x, y))
+                    df, do, ds = dist(p, fill_token), dist(p, outline_token), dist(p, square)
+                    if df < TOLERANCE and df <= do and df <= ds:
+                        fill_px.append(p)
+                    elif do < TOLERANCE and do < ds:
+                        outline_px.append(p)
+
+            square_name = "abcdefgh"[col] + str(8 - row)
+            if not fill_px:
+                unreadable += 1
+                lines.append("FAIL  %s %s  piece fill not found (square=#%02X%02X%02X)" % (
+                    piece, square_name, *square))
                 continue
-            # The glyph is whatever inside the cell sits furthest from the square's own colour.
-            glyph = max(inner, key=lambda p: abs(luminance(p) - luminance(background)))
-            r = ratio(background, glyph)
-            square = "abcdefgh"[col] + str(8 - row)
-            if piece:
-                ok = r >= MIN_RATIO
-                if not ok:
-                    failed += 1
-                lines.append("%s  %s %s  square=%s glyph=%s ratio %.2f" % (
-                    "PASS" if ok else "FAIL", piece, square,
-                    "#%02X%02X%02X" % background, "#%02X%02X%02X" % glyph, r))
-    header = "board contrast on %s, rect %s, min %.1f:1, %d piece squares measured" % (
-        shot.split("/")[-1], rect, MIN_RATIO, sum(1 for row in grid for p in row if p))
-    lines.insert(0, header)
-    lines.append("ALL PIECES READ" if failed == 0 else "%d PIECES BELOW THE BAR" % failed)
+
+            fill = tuple(sum(c[i] for c in fill_px) // len(fill_px) for i in range(3))
+            fill_ratio = ratio(fill, square)
+            outline = None
+            outline_ratio = outline_vs_fill = 0.0
+            stroke = 0
+            if outline_px:
+                outline = tuple(sum(c[i] for c in outline_px) // len(outline_px) for i in range(3))
+                outline_ratio = ratio(outline, square)
+                outline_vs_fill = ratio(outline, fill)
+                # Stroke width: the median run of outline pixels along the middle rows of the glyph.
+                runs = []
+                for y in range(int(h * 0.3), int(h * 0.7), max(1, h // 12)):
+                    run = 0
+                    for x in range(w):
+                        p = cell.getpixel((x, y))
+                        if dist(p, outline_token) < TOLERANCE and dist(p, outline_token) <= dist(p, fill_token):
+                            run += 1
+                        elif run:
+                            runs.append(run)
+                            run = 0
+                    if run:
+                        runs.append(run)
+                runs.sort()
+                stroke = runs[len(runs) // 2] if runs else 0
+
+            fill_ok = fill_ratio >= MIN_RATIO
+            ring_ok = outline is not None and outline_ratio >= MIN_RATIO and outline_vs_fill >= MIN_RATIO \
+                and stroke >= MIN_STROKE_PX
+            if fill_ok:
+                fill_alone_ok += 1
+            if ring_ok:
+                outline_ok += 1
+            ok = fill_ok or ring_ok
+            if not ok:
+                unreadable += 1
+            lines.append("%s  %s %s  square=#%02X%02X%02X fill=#%02X%02X%02X fill=%.2f  "
+                         "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx  %s" % (
+                             "PASS" if ok else "FAIL", piece, square_name, *square, *fill, fill_ratio,
+                             *(outline if outline else (0, 0, 0)), outline_ratio, outline_vs_fill, stroke,
+                             "fill carries it" if fill_ok else ("outline carries it" if ring_ok else "UNREADABLE")))
+
+    head = ["board contrast on %s, rect %s, min %.1f:1, outline at least %d px" % (
+        shot.split("/")[-1], rect, MIN_RATIO, MIN_STROKE_PX)]
+    lines = head + lines
+    lines.append("pieces read by their own fill: %d, by the outline: %d, unreadable: %d" % (
+        fill_alone_ok, outline_ok, unreadable))
+    if not (seen_white_on_light and seen_black_on_dark):
+        lines.append("COVERAGE GAP: needs a white piece on a light square and a black piece on a dark square "
+                     "(white_on_light=%s black_on_dark=%s)" % (seen_white_on_light, seen_black_on_dark))
+        unreadable += 1
+    lines.append("ALL PIECES READ" if unreadable == 0 else "%d PIECES UNREADABLE" % unreadable)
     text = "\n".join(lines)
     print(text)
     if out_path:
         with open(out_path, "w") as fh:
             fh.write(text + "\n")
-    return 1 if failed else 0
+    return 1 if unreadable else 0
 
 
 if __name__ == "__main__":
