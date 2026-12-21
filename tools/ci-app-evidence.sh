@@ -150,12 +150,13 @@ if launch_app; then
   BOARD_FEN=$(grep -o 'text="[rnbqkpRNBQKP1-8/]* [wb] [^"]*"' artifacts/ui-review.xml 2>/dev/null | head -1 | sed 's/^text="//;s/"$//')
   if [ -n "$BOARD_RECT" ]; then
     echo "board rect from logcat: $BOARD_RECT"
-    if python3 tools/BoardContrast.py artifacts/screen-3b-review-imported.png "$BOARD_RECT" \
-        "${BOARD_FEN:-rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1}" artifacts/board-contrast.txt; then
-      echo "board contrast: every piece reads"
-    else
-      echo "board contrast: PIECES BELOW THE BAR"
-    fi
+    python3 tools/BoardContrast.py artifacts/screen-3b-review-imported.png "$BOARD_RECT" \
+        "${BOARD_FEN:-rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1}" artifacts/board-contrast.txt
+    case $? in
+      0) echo "board contrast: every piece reads" ;;
+      2) echo "board contrast: RECT WRONG - the gate did not look at the board, fix the rect before reading any number" ;;
+      *) echo "board contrast: PIECES BELOW THE BAR" ;;
+    esac
   else
     echo "board contrast: no CVBOARD rect in logcat"
   fi
