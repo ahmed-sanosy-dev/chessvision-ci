@@ -167,4 +167,10 @@
     <string name="overlay_granted">إذن الكارت العايم ممنوح</string>
     <string name="overlay_needed">إذن الكارت العايم مطلوب للوحة العايمة</string>
     <string name="session_number">جلسة #%1$d</string>
+    <string name="teach_required_title">قطع اللعبة دي مش متعلّمة لسه</string>
+    <string name="teach_required_body">ChessVision مش هيعرف يقرا الرقعة دي غير لما تعلّمه شكل القطع مرة واحدة. حط الرقعة على وضع البداية ودوس علّم، أو صحّح الرقعة بنفسك وعلّمه منها.</string>
+    <string name="teach_from_start">علّم من وضع البداية</string>
+    <string name="teach_by_correcting">صحّح الرقعة وعلّمني</string>
+    <string name="templates_taught">القطع المتعلّمة للثيم ده: %1$d قالب</string>
+    <string name="templates_not_taught">القطع مش متعلّمة — دوس علّم</string>
 </resources>

@@ -167,4 +167,10 @@
     <string name="overlay_granted">Overlay permission granted</string>
     <string name="overlay_needed">Overlay permission is needed for the floating panel</string>
     <string name="session_number">Session #%1$d</string>
+    <string name="teach_required_title">This game\'s pieces are not taught yet</string>
+    <string name="teach_required_body">ChessVision cannot read this board until you teach it the piece design once. Put the board on the starting position and tap teach, or correct the board yourself and teach it from there.</string>
+    <string name="teach_from_start">Teach from the start position</string>
+    <string name="teach_by_correcting">Correct the board and teach</string>
+    <string name="templates_taught">Pieces taught for this theme: %1$d templates</string>
+    <string name="templates_not_taught">Pieces not taught yet - tap teach</string>
 </resources>
