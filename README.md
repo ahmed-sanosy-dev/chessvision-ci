@@ -3,10 +3,29 @@
 An Android app that reads a chessboard off the phone screen, turns it into a FEN, and analyses it
 locally with Stockfish. Everything runs on the device: no accounts, no cloud, no paid APIs.
 
+## Current build (1.4.0)
+
+| | |
+|---|---|
+| APK | `/downloads/ChessVisionAI-1.4.0-arm64-debug.apk` |
+| Size | 46,057,948 bytes |
+| SHA-256 | `ac55ef95540bb89c641f09171009d7e8ba64d6d0744ec1bfeb6c4bacabfa7593` |
+| Version | versionCode 9 / versionName 1.4.0 |
+| Native engine | `lib/arm64-v8a/libstockfish.so` (GPLv3, see `LICENSES/`) |
+
+Build: `JAVA_HOME=<jdk17> ./gradlew :app:assembleDebug -Pabis=arm64-v8a`.
+
+What is measured, with the source of each number, is in `STATUS-TABLE.md`. The short version: the reader
+reads a real chess app's start position 64/64 on the JVM and on the emulator after one teaching pass, and
+0/64 when the app's own arrow layer is drawn into the frame, which is why the capture hides that layer
+(`CleanFrameGate`, tested by `tools/CleanFrameGateTest`). Learning refuses a grid it cannot vouch for, never
+saves a bank that reads its own frame below 100%, and never replaces a stored bank that reads better. The
+engine never reports a cancelled search's move (`tools/StaleMoveTest`).
+
 ## Delivered builds
 
-This project has **no git repository**, so builds are identified by their SHA-256, not by a commit.
-Three builds exist, all `versionCode 2` / `versionName 1.0.1` except the first:
+Earlier builds are identified by their SHA-256, not by a commit. Three builds exist, all `versionCode 2` /
+`versionName 1.0.1` except the first:
 
 | Build | Size (bytes) | SHA-256 | What it is |
 |---|---|---|---|
