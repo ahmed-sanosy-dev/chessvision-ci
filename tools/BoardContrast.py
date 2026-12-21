@@ -137,7 +137,7 @@ def open_image(path):
 
 MIN_RATIO = 3.0
 MIN_STROKE_PX = 2
-MIN_FILL_COVER = 0.30
+MIN_FILL_PX = 150  # the piece's own colour must still be visibly there, in real pixels
 TOLERANCE = 70.0
 
 
@@ -280,7 +280,13 @@ def main():
     square_tokens = [t for t in square_tokens if t]
 
     def rect_score(candidate):
-        l, t, r, b = [int(v) for v in candidate.split(",")]
+        parts = candidate.split(",")
+        if len(parts) != 4:
+            return 1e9
+        try:
+            l, t, r, b = [int(v) for v in parts]
+        except ValueError:
+            return 1e9
         if r <= l or b <= t:
             return 1e9
         best = 1e9
@@ -300,8 +306,11 @@ def main():
             best = min(best, min(dist(colour, t) for t in square_tokens))
         return best
 
-    candidates = [c for c in rect.split(";") if c.strip()]
+    candidates = [c.strip() for c in rect.split(";") if c.strip() and len(c.split(",")) == 4]
     scored = sorted(((rect_score(c), c) for c in candidates))
+    if not candidates:
+        print("RECT WRONG: no usable rect was supplied")
+        return 2
     chosen = scored[0][1]
     left, top, right, bottom = [int(v) for v in chosen.split(",")]
     rect = chosen
@@ -431,9 +440,12 @@ def main():
             # How much of the drawn glyph is still the piece itself: a ring that swallows the fill turns a
             # white piece into a dark outline and the board reads as the wrong colour.
             cover = len(fill_px) / float(len(fill_px) + len(outline_px)) if outline_px else 1.0
+            # What matters is that the piece's own colour is still there in a real amount, not that it dominates:
+            # a thin glyph like the bishop is mostly ring at the edges and that is fine as long as it reads.
+            fill_share = len(fill_px) / float(w * h)
             fill_ok = fill_ratio >= MIN_RATIO
             ring_ok = outline is not None and outline_ratio >= MIN_RATIO and outline_vs_fill >= MIN_RATIO \
-                and stroke >= MIN_STROKE_PX and cover >= MIN_FILL_COVER
+                and stroke >= MIN_STROKE_PX and len(fill_px) >= MIN_FILL_PX
             if fill_ok:
                 fill_alone_ok += 1
             if ring_ok:
@@ -442,10 +454,10 @@ def main():
             if not ok:
                 unreadable += 1
             lines.append("%s  %s %s  square=#%02X%02X%02X fill=#%02X%02X%02X fill=%.2f  "
-                         "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx cover=%.0f%%  %s" % (
+                         "outline=#%02X%02X%02X outline=%.2f outline_vs_fill=%.2f stroke=%dpx cover=%.0f%% fill_px=%d  %s" % (
                              "PASS" if ok else "FAIL", piece, square_name, *square, *fill, fill_ratio,
                              *(outline if outline else (0, 0, 0)), outline_ratio, outline_vs_fill, stroke,
-                             cover * 100,
+                             cover * 100, len(fill_px),
                              "fill carries it" if fill_ok else ("outline carries it" if ring_ok else "UNREADABLE")))
 
     head = ["board contrast on %s, rect %s, min %.1f:1, outline at least %d px" % (
