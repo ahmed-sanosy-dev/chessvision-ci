@@ -116,6 +116,54 @@ def main():
     cw = (right - left) / 8.0
     ch = (bottom - top) / 8.0
 
+    # Before measuring anything, prove the rect is really the board: 64 cell backgrounds must be exactly the
+    # two theme square colours, laid out as a chessboard. A rect that is 127 px off samples the page background
+    # and would otherwise be reported as "the pieces are invisible", which sends the fix to the wrong place.
+    def ring_colour(row, col):
+        x0, y0 = int(left + col * cw), int(top + row * ch)
+        x1, y1 = int(left + (col + 1) * cw), int(top + (row + 1) * ch)
+        cell = img.crop((x0, y0, x1, y1))
+        w, h = cell.size
+        ring = Counter()
+        for y in range(h):
+            for x in range(w):
+                if x < w * 0.12 or x > w * 0.88 or y < h * 0.12 or y > h * 0.88:
+                    ring[cell.getpixel((x, y))] += 1
+        return ring.most_common(1)[0][0] if ring else None
+
+    board_light = theme.get("BoardLight")
+    board_dark = theme.get("BoardDark")
+    grid_colours = [[ring_colour(r, c) for c in range(8)] for r in range(8)]
+    bad = [(r, c, col) for r in range(8) for c, col in enumerate(grid_colours[r])
+           if col is None or min(dist(col, board_light), dist(col, board_dark)) > 24]
+    def pattern_ok(flipped):
+        wrong = 0
+        for r in range(8):
+            for c in range(8):
+                col = grid_colours[r][c]
+                if col is None:
+                    wrong += 1
+                    continue
+                near_light = dist(col, board_light) < dist(col, board_dark)
+                rank = r if flipped else 7 - r
+                expect_light = (c + rank) % 2 == 1
+                if near_light != expect_light:
+                    wrong += 1
+        return wrong
+
+    wrong_normal, wrong_flipped = pattern_ok(False), pattern_ok(True)
+    if bad or min(wrong_normal, wrong_flipped) > 0:
+        sample = ", ".join("#%02X%02X%02X" % grid_colours[r][c] for r, c, _ in bad[:3]) if bad else ""
+        msg = ("RECT WRONG: the 64 cell backgrounds are not the two board colours in chessboard order "
+               "(cells off both tokens: %d%s; pattern mismatches normal=%d flipped=%d). "
+               "The rect does not point at the board, so nothing was measured."
+               % (len(bad), (": " + sample) if sample else "", wrong_normal, wrong_flipped))
+        print(msg)
+        if out_path:
+            with open(out_path, "w") as fh:
+                fh.write(msg + "\n")
+        return 2
+
     lines, unreadable = [], 0
     fill_alone_ok = outline_ok = 0
     seen_white_on_light = seen_black_on_dark = False
