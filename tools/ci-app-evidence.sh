@@ -122,8 +122,9 @@ if launch_app; then
   sleep 3
   # Analyse the position the reader produced: this is the proof that the chain runs to the engine and shows
   # its answer on screen, not just that a board was read.
-  tap_text "تحليل الوضع" || true
-  sleep 12
+  # The button on the review screen reads "تحليل" (analyse); "تحليل الوضع" is the Live tab's label.
+  tap_text "تحليل" || true
+  sleep 15
   # The engine panel sits below the board: without scrolling, the still shows a FEN and no analysis, which
   # reads as "the analysis never appeared". Scroll until the panel is on screen.
   for i in 1 2 3; do
