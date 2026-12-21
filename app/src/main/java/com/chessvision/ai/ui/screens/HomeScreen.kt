@@ -146,8 +146,30 @@ fun HomeScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = ChessColors.Mint, contentColor = ChessColors.Ink),
                         ) { Text(stringResource(R.string.start_capture)) }
                     }
-                    OutlinedButton(onClick = onToggleOverlay) {
-                        Text(if (capture.overlayVisible) stringResource(R.string.hide_overlay) else stringResource(R.string.show_overlay))
+                    // The floating panel and the arrow need "Display over other apps". Without it, tapping
+                    // "show overlay" used to do nothing at all, which reads as a broken button: the state line
+                    // now says the permission is missing and the button opens the screen that grants it.
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val canDrawOverlays = android.provider.Settings.canDrawOverlays(context)
+                    OutlinedButton(
+                        onClick = {
+                            if (canDrawOverlays) {
+                                onToggleOverlay()
+                            } else {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        android.net.Uri.parse("package:${context.packageName}"),
+                                    )
+                                )
+                            }
+                        },
+                    ) {
+                        Text(
+                            if (!canDrawOverlays) stringResource(R.string.overlay_permission_needed)
+                            else if (capture.overlayVisible) stringResource(R.string.hide_overlay)
+                            else stringResource(R.string.show_overlay),
+                        )
                     }
                 }
             }

@@ -168,6 +168,7 @@
     <string name="capture_denied">Screen capture permission was denied</string>
     <string name="overlay_granted">Overlay permission granted</string>
     <string name="overlay_needed">Overlay permission is needed for the floating panel</string>
+    <string name="overlay_permission_needed">Permission needed: allow display over other apps</string>
     <string name="session_number">Session #%1$d</string>
     <string name="teach_required_title">This game\'s pieces are not taught yet</string>
     <string name="teach_required_body">ChessVision cannot read this board until you teach it the piece design once. Put the board on the starting position and tap teach, or correct the board yourself and teach it from there.</string>

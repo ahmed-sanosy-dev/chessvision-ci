@@ -168,6 +168,7 @@
     <string name="capture_denied">إذن تصوير الشاشة اترفض</string>
     <string name="overlay_granted">إذن الكارت العايم ممنوح</string>
     <string name="overlay_needed">إذن الكارت العايم مطلوب للوحة العايمة</string>
+    <string name="overlay_permission_needed">الإذن مطلوب: اسمح بالعرض فوق التطبيقات</string>
     <string name="session_number">جلسة #%1$d</string>
     <string name="teach_required_title">قطع اللعبة دي مش متعلّمة لسه</string>
     <string name="teach_required_body">ChessVision مش هيعرف يقرا الرقعة دي غير لما تعلّمه شكل القطع مرة واحدة. حط الرقعة على وضع البداية ودوس علّم، أو صحّح الرقعة بنفسك وعلّمه منها.</string>
