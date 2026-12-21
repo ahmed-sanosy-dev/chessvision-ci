@@ -222,7 +222,9 @@ fun LiveScreen(
             }
         }
 
-        Panel(modifier = Modifier.fillMaxWidth()) {
+        // No FEN and no evaluation before the pieces are taught: the reader has nothing to read with, and an
+        // empty position with a "-" score reads like the app works and the board is empty.
+        if (vm.templatesTaught) Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
                 SectionLabel(stringResource(R.string.label_engine))
                 Spacer(Modifier.height(10.dp))
@@ -266,7 +268,7 @@ fun LiveScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        Panel(modifier = Modifier.fillMaxWidth()) {
+        if (vm.templatesTaught) Panel(modifier = Modifier.fillMaxWidth()) {
             Column {
                 SectionLabel(stringResource(R.string.label_recognition))
                 Spacer(Modifier.height(8.dp))
