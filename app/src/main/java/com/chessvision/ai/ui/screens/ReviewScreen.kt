@@ -71,16 +71,22 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         // A FEN is one string: wrapped onto a second line it not only looks wrong, the first line stops being
         // a valid position if someone copies it. One line, always left-to-right, scrolled sideways if needed.
-        Text(
-            text = stringResource(R.string.label_fen_prefix) + board.fen,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
-                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
-            ),
-            color = ChessColors.Mint,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        )
+        // The scroll container has to be LTR too: inside the Arabic layout it starts scrolled to the right,
+        // which showed the END of the FEN (measured: the line began "kbnr/…" instead of "rnbqkbnr/…").
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+        ) {
+            Text(
+                text = stringResource(R.string.label_fen_prefix) + board.fen,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                ),
+                color = ChessColors.Mint,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            )
+        }
         Text(
             stringResource(
                 R.string.label_position_summary,
