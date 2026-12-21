@@ -83,6 +83,20 @@ if launch_app; then
     sleep 3
   }
   tap_text "فهمت" || true
+  # Start capture so the blank-frame panel is actually exercised. The consent dialog's wording varies by
+  # platform version, so the same labels CaptureReadTest uses are tried in turn, polling for up to 20 s.
+  tap_text "ابدأ التقاط الشاشة" || true
+  CONSENTED=0
+  for i in $(seq 1 20); do
+    if tap_text "Start now" || tap_text "Allow" || tap_text "Entire screen" || tap_text "Start"; then
+      CONSENTED=1
+      break
+    fi
+    sleep 1
+  done
+  echo "consent tapped: $CONSENTED"
+  sleep 10
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3a-capturing.png || true
   # Live: the status line "pieces learned for this theme" lives here.
   tap_text "مباشر" || true
   timeout 30 adb exec-out screencap -p > artifacts/screen-3b-live.png || true
