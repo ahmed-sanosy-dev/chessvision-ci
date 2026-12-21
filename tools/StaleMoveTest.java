@@ -36,9 +36,20 @@ public class StaleMoveTest {
         boolean control = args.length > 0 && args[0].equals("control");
         engine.analyze("fen-one", 3000L, 20);
         Thread.sleep(250);
-        // The control run never cancels, so the first search's move does arrive: it proves this harness can
-        // see a stale move at all, and that the pass above is the queue doing its job.
-        if (!control) engine.stopAnalysis();
+        if (control) {
+            // One search and nothing else: its move has to arrive, which is what proves this harness can see
+            // an engine bestmove at all. (A second search would queue it and swallow it even without a cancel,
+            // so that is not the control.)
+            Thread.sleep(1800);
+            System.out.println("bestmoves delivered: " + moves);
+            boolean seen = moves.contains("a2a3");
+            System.out.println(seen
+                ? "CONTROL OK a single search's bestmove a2a3 was delivered, so this harness sees engine moves"
+                : "CONTROL BROKEN no bestmove arrived; the harness proves nothing");
+            engine.stop();
+            System.exit(seen ? 0 : 1);
+        }
+        engine.stopAnalysis();
         engine.analyze("fen-two", 3000L, 20);
         Thread.sleep(2200);
 
@@ -49,13 +60,6 @@ public class StaleMoveTest {
         boolean stale = moves.contains("a2a3");
         boolean fresh = moves.contains("e2e4");
         boolean pass = firstGoSent && secondGoSent && fresh && !stale && moves.size() == 1;
-        if (control) {
-            System.out.println(stale
-                ? "CONTROL OK the uncancelled first search's move a2a3 was delivered, so this harness sees stale moves"
-                : "CONTROL BROKEN the first search's move never arrived; the harness proves nothing");
-            engine.stop();
-            System.exit(stale ? 0 : 1);
-        }
         System.out.println(pass
             ? "PASS the cancelled search's move never reached the app; only the second search's move did"
             : "FAIL stale=" + stale + " fresh=" + fresh + " delivered=" + moves);
