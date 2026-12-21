@@ -256,8 +256,8 @@ pay off after the phase fix.
 
 CI: private repo `ahmed-sanosy-dev/chessvision-ci`, workflow `.github/workflows/emulator.yml`
 (x86_64 API 34 emulator with KVM, BoardLab test app + instrumented tests). Run 50519917566: build
-step green, emulator step running. `ci/emulator.yml.template` is the editable copy (the token in
-the vault has no `workflow` scope, so workflow edits go through the browser agent).
+step green, emulator step running. `ci/emulator.yml.template` is the editable copy (the access token
+used for CI has no `workflow` scope, so workflow edits go through the GitHub web UI).
 
 ### Cell-phase: two attempts, both measured worse, both reverted
 1. Border-luma score over phase candidates: detection 83% -> 69%. Reverted.
