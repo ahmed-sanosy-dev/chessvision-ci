@@ -119,7 +119,19 @@ if launch_app; then
   # Review: the drawn board, which is where a mirrored board shows (the start position's pieces are symmetric,
   # so the file labels a..h from the left are the tell).
   tap_text "مراجعة" || true
+  sleep 3
+  # Analyse the position the reader produced: this is the proof that the chain runs to the engine and shows
+  # its answer on screen, not just that a board was read.
+  tap_text "تحليل الوضع" || true
+  sleep 8
   timeout 30 adb exec-out screencap -p > artifacts/screen-3c-review.png || true
+  # The corners screen, which is the manual path: a frame the user drags with the grid inside it and a live
+  # read. Photographed so the delivery has a still of it, not only a harness.
+  tap_text "الأركان" || true
+  sleep 4
+  timeout 30 adb exec-out screencap -p > artifacts/screen-3d-corners.png || true
+  adb shell uiautomator dump /sdcard/ui-corners.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui-corners.xml artifacts/ui-corners.xml >/dev/null 2>&1 || true
 else
   # No app on screen: keep the still so the failure is visible, and say so in the artifacts.
   timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
