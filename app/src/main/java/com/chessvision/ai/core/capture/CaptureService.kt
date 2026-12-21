@@ -277,6 +277,16 @@ class CaptureService : Service() {
         return frame ?: reader.acquireLatestImage()
     }
 
+    /** Counts frames that carry no picture, so the UI can say so instead of showing an empty board. */
+    private fun noteFrameQuality(mean: Float) {
+        val blank = mean < 6f
+        val state = vision.capture.value
+        val next = if (blank) state.blankFrames + 1 else 0
+        if (next != state.blankFrames) {
+            vision.capture.value = state.copy(blankFrames = next)
+        }
+    }
+
     private fun grabFrame() {
         val reader = imageReader ?: return
         var image: Image? = null
@@ -284,6 +294,9 @@ class CaptureService : Service() {
             image = acquireCleanFrame(reader) ?: return
             val ticket = vision.calibrationFrames.beginFrame(android.os.SystemClock.elapsedRealtime()) ?: return
             val luma = toLuma(image, ANALYSIS_MAX_WIDTH)
+            // A frame with no picture in it is not a board with no pieces: count it so the screen can say the
+            // device is not handing over its content, instead of showing an empty board as if it read one.
+            noteFrameQuality(luma.data.average().toFloat())
             val preview = toPreview(image, PREVIEW_MAX_WIDTH)
             val result = container.frameProcessor.process(luma, ticket) ?: return
             val quad = result?.quad

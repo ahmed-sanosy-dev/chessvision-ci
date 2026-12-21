@@ -50,6 +50,8 @@
     <string name="home_subtitle">بيقرا الرقعة اللي على شاشتك، يحوّلها FEN، ويحللها على جهازك بـStockfish.</string>
     <string name="screen_capture_active">التقاط الشاشة شغال</string>
     <string name="screen_capture_off">التقاط الشاشة مقفول</string>
+    <string name="capture_blank_title">الشاشة مش بتبعت صورة</string>
+    <string name="capture_blank_body">الالتقاط شغال بس كل إطار بييجي فاضي. بعض الأجهزة وإصدارات أندرويد مش بتسمح بتمرير محتوى الشاشة. استورد لقطة شاشة بدلًا منه، والرقعة هتتقرأ منها.</string>
     <string name="live_badge">مباشر</string>
     <string name="frames_analysed">إطارات اتحللت</string>
     <string name="last_frame">آخر إطار</string>
