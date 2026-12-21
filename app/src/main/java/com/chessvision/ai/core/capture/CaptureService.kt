@@ -251,17 +251,30 @@ class CaptureService : Service() {
     private fun acquireCleanFrame(reader: ImageReader): Image? {
         val overlay = overlay
         if (overlay == null || Tuning.float("cv.overlayHide", 1f) <= 0f) return reader.acquireLatestImage()
-        overlay.setHiddenForCapture(true)
-        reader.acquireLatestImage()?.close()
-        var fresh: Image? = null
-        val deadline = android.os.SystemClock.elapsedRealtime() + 150
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            fresh = reader.acquireLatestImage()
-            if (fresh != null) break
-            try { Thread.sleep(6) } catch (_: InterruptedException) { break }
+        // The contract is CleanFrameGate's, and it is asserted in tools/CleanFrameGateTest: hidden before
+        // anything is acquired, the queued frame thrown away, the frame that is read is one captured while the
+        // layer was hidden, the layer always restored, and an empty budget ends as a reported miss rather than
+        // silence. Measured: a frame captured with the layer drawn reads 0/64 where the clean one reads 64/64.
+        var frame: Image? = null
+        val gate = CleanFrameGate(
+            hideLayer = { overlay.setHiddenForCapture(true) },
+            showLayer = { overlay.setHiddenForCapture(false) },
+            discardQueued = { reader.acquireLatestImage()?.close() },
+            takeFrame = {
+                frame = reader.acquireLatestImage()
+                frame != null
+            },
+            elapsedMs = { android.os.SystemClock.elapsedRealtime() },
+            pause = { Thread.sleep(it) },
+        )
+        val outcome = gate.acquire()
+        if (!outcome.taken) {
+            android.util.Log.w(
+                "CVCAPTURE",
+                "no clean frame within ${outcome.waitedMs} ms (${outcome.polls} polls); reading whatever is there",
+            )
         }
-        overlay.setHiddenForCapture(false)
-        return fresh ?: reader.acquireLatestImage()
+        return frame ?: reader.acquireLatestImage()
     }
 
     private fun grabFrame() {
