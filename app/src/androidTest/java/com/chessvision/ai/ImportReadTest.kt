@@ -75,5 +75,33 @@ class ImportReadTest {
         if (got != null) for (i in 0 until 64) if (got.squares[i] == want.squares[i]) correct++
         android.util.Log.i("CVTEST", "import read=$read correct=$correct/64 legal=${result.legal}")
         assertTrue("read only $correct of 64 squares correct: $read", correct >= 60)
+
+        // P0-6, the same board with the arrow layer drawn on it. The overlay is part of what the screen
+        // capture sees, so the fix hides the layer for the captured frame instead of reading around it. This
+        // measures what the layer does to the read: the clean frame above is the "layer hidden" case.
+        val overlayFile = java.io.File(app.cacheDir, "frame_v2_100_overlay.png")
+        instrumentation.context.assets.open("frame_v2_100_overlay.png").use { input ->
+            overlayFile.outputStream().use { output -> input.copyTo(output) }
+        }
+        val overlayBitmap = BitmapFactory.decodeFile(overlayFile.absolutePath)
+        val overlayArgb = IntArray(overlayBitmap.width * overlayBitmap.height)
+        overlayBitmap.getPixels(overlayArgb, 0, overlayBitmap.width, 0, 0, overlayBitmap.width, overlayBitmap.height)
+        val overlayLuma = LumaImage.fromArgb(overlayArgb, overlayBitmap.width, overlayBitmap.height)
+        val overlayOutcome = BoardReader.readOutcome(
+            overlayLuma, PieceClassifier(app.container.templateBank), want0, detection.quad, null, false
+        )
+        val overlayFen = overlayOutcome.first?.board?.fen?.substringBefore(' ') ?: "null"
+        var overlayCorrect = 0
+        overlayOutcome.first?.let { r ->
+            for (i in 0 until 64) if (r.board.squares[i] == want0.squares[i]) overlayCorrect++
+        }
+        android.util.Log.i(
+            "CVTEST",
+            "overlay frame read=$overlayFen correct=$overlayCorrect/64 legal=${overlayOutcome.first?.legal}",
+        )
+        assertTrue(
+            "with the arrow layer drawn the read was still $overlayCorrect/64: the layer did not disturb it",
+            overlayCorrect < 64,
+        )
     }
 }
