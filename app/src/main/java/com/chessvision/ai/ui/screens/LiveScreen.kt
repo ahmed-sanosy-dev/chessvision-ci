@@ -124,7 +124,7 @@ fun LiveScreen(
 
         // Capture running but nothing arriving: say so, and point at the import route that does work. Showing
         // an empty board here would read as "the app read a board and found no pieces".
-        if (capture.active && capture.blankFrames >= 6) {
+        if (com.chessvision.ai.core.capture.CaptureHealth.shouldWarnBlank(capture.active, capture.blankFrames)) {
             Panel(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Text(

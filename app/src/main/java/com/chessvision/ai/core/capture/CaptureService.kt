@@ -279,7 +279,7 @@ class CaptureService : Service() {
 
     /** Counts frames that carry no picture, so the UI can say so instead of showing an empty board. */
     private fun noteFrameQuality(mean: Float) {
-        val blank = mean < 6f
+        val blank = com.chessvision.ai.core.capture.CaptureHealth.isBlank(mean)
         val state = vision.capture.value
         val next = if (blank) state.blankFrames + 1 else 0
         if (next != state.blankFrames) {
