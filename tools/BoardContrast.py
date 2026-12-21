@@ -21,7 +21,7 @@ from PIL import Image
 
 MIN_RATIO = 3.0
 MIN_STROKE_PX = 2
-MIN_FILL_COVER = 0.5
+MIN_FILL_COVER = 0.30
 TOLERANCE = 70.0
 
 
@@ -81,8 +81,37 @@ def main():
     outline_dark = theme.get("PieceOutlineDark", (10, 13, 19))
     outline_light = theme.get("PieceOutlineLight", (247, 250, 255))
 
-    left, top, right, bottom = [int(v) for v in rect.split(",")]
     img = Image.open(shot).convert("RGB")
+    square_tokens = [theme.get("BoardLight"), theme.get("BoardDark"),
+                     theme.get("BoardLightWarm"), theme.get("BoardDarkWarm")]
+    square_tokens = [t for t in square_tokens if t]
+
+    def rect_score(candidate):
+        l, t, r, b = [int(v) for v in candidate.split(",")]
+        if r <= l or b <= t:
+            return 1e9
+        best = 1e9
+        for (row, col) in ((0, 0), (0, 1), (1, 0), (7, 7)):
+            cw, ch = (r - l) / 8.0, (b - t) / 8.0
+            x0, y0 = int(l + col * cw), int(t + row * ch)
+            cell = img.crop((x0, y0, x0 + max(2, int(cw)), y0 + max(2, int(ch))))
+            w, h = cell.size
+            ring = Counter()
+            for y in range(h):
+                for x in range(w):
+                    if x < w * 0.12 or x > w * 0.88 or y < h * 0.12 or y > h * 0.88:
+                        ring[cell.getpixel((x, y))] += 1
+            if not ring:
+                return 1e9
+            colour = ring.most_common(1)[0][0]
+            best = min(best, min(dist(colour, t) for t in square_tokens))
+        return best
+
+    candidates = [c for c in rect.split(";") if c.strip()]
+    scored = sorted(((rect_score(c), c) for c in candidates))
+    chosen = scored[0][1]
+    left, top, right, bottom = [int(v) for v in chosen.split(",")]
+    rect = chosen
     grid = pieces_from_fen(fen)
     cw = (right - left) / 8.0
     ch = (bottom - top) / 8.0
