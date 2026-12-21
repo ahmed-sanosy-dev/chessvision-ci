@@ -491,10 +491,16 @@ class PieceClassifier(private val bank: TemplateBank) {
                     if (abs(patch.at(x, y) - squareColour) > dotThreshold) dotMask[y * size + x] = true
                 }
             }
+            // A piece stands on the square; a move dot floats in the middle of it. Measured on the target
+            // app's board at a ~70 px cell: the dots' lowest pixel sits at 71-75% of the cell with 10% of its
+            // area, while every piece on both of its themes reaches 89-93% of the cell. Size alone does not
+            // separate them (a pawn is 20% of the cell, a dot 10%), which is why the 35% height limit let two
+            // dots through, and a 50% limit swallowed pawns.
             val dotBlob = largestComponent(dotMask, size)
-            if (dotBlob.area > 0 && dotBlob.height <= size * 0.35f && dotBlob.width <= size * 0.45f &&
+            val tinyBlob = dotBlob.area > 0 && dotBlob.height <= size * 0.35f && dotBlob.width <= size * 0.45f &&
                 dotBlob.area <= size * size * 0.12f
-            ) {
+            val floatsInSquare = dotBlob.area > 0 && dotBlob.maxY < size * 0.82f && dotBlob.area <= size * size * 0.25f
+            if (tinyBlob || floatsInSquare) {
                 debug(patch.square, "markerDot h=%d w=%d area=%d" to arrayOf<Any>(dotBlob.height, dotBlob.width, dotBlob.area))
                 return empty(patch.square, inkRatio = 0f, confidence = 0.8f)
             }
