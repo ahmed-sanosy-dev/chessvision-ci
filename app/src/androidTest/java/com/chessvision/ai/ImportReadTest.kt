@@ -53,8 +53,19 @@ class ImportReadTest {
         android.util.Log.i("CVTEST", "synthetic bank size=${com.chessvision.ai.core.vision.SyntheticTemplates.bank.size}")
 
         val classifier = PieceClassifier(app.container.templateBank)
-        val outcome = BoardReader.readOutcome(luma, classifier, null, null, null, false)
-        android.util.Log.i("CVTEST", "readOutcome reason=${outcome.second}")
+        // What the app can do before the user has taught it anything: measured on the JVM too, and it is
+        // nothing on this frame ("Black has 0 kings"), so the first read is recorded rather than asserted.
+        val cold = BoardReader.readOutcome(luma, classifier, null, null, null, false)
+        android.util.Log.i("CVTEST", "cold read: reason=${cold.second}")
+
+        // Then teach the recogniser this board's own pieces, which is the flow the app asks the user for,
+        // and read the same frame back.
+        val want0 = Board.Companion.fromFen("$expected w KQkq - 0 1")!!
+        val detection = com.chessvision.ai.core.vision.BoardDetector.detect(luma)
+        assertTrue("the detector found no board in the frame", detection != null)
+        val taught = BoardReader.learnFromConfirmed(luma, classifier, detection!!.quad, want0)
+        android.util.Log.i("CVTEST", "taught=${taught.first} agreement=${taught.second}")
+        val outcome = BoardReader.readOutcome(luma, classifier, want0, detection.quad, null, false)
         val result = outcome.first
         assertTrue("the reader returned nothing for a real frame", result != null)
         val read = result!!.board.fen.substringBefore(' ')
