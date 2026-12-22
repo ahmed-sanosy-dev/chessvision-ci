@@ -499,13 +499,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var bankThemeMismatch: Boolean = false
         private set
 
+    /**
+     * What the user sees about the learned templates: a count and, when it applies, the theme warning.
+     *
+     * It used to print the per-piece counts and the theme hash ("BR x3, BN x3 ... theme H-C..."), which is
+     * diagnostics on a screen the user reads. The detail goes to logcat instead.
+     */
     fun templateSummary(): String {
         val counts = container.templateBank.counts()
         if (counts.isEmpty()) return getApplication<Application>().getString(R.string.templates_none_learned)
-        val learned = counts.entries.joinToString(", ") { "${it.key} x${it.value}" }
-        val theme = container.loadedTheme.ifEmpty { "unset" }
-        val warning = if (bankThemeMismatch) " (taught on another board theme)" else ""
-        return "$learned\ntheme $theme$warning"
+        val total = counts.values.sum()
+        android.util.Log.i(
+            "CVLEARN",
+            "templates " + counts.entries.joinToString(", ") { "${it.key} x${it.value}" } +
+                " theme=" + container.loadedTheme.ifEmpty { "unset" } +
+                " mismatch=" + bankThemeMismatch,
+        )
+        return getApplication<Application>().getString(
+            if (bankThemeMismatch) R.string.templates_other_theme else R.string.templates_count,
+            total,
+        )
     }
 
     // ---- persistence -------------------------------------------------------------

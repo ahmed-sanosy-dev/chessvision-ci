@@ -159,7 +159,7 @@
     <string name="label_review_tool_intro">ChessVision أداة تدريب ومراجعة. وضع التدريب مقفول افتراضيًا وبتشغّله </string>
     <string name="label_training_body">مقفول افتراضيًا، ومابيفضلش شغال بعد إعادة التشغيل. شغّله للجلسة دي بس، وفي تدريبك الفردي أو ضد بوت: وهو شغال، التحليل بيشتغل أثناء الالتقاط المباشر والكارت العايم بيرسم النقلة على الرقعة. استخدام مساعدة المحرك في مباراة ضد شخص بيخالف قواعد اللعبة.</string>
     <string name="licence_stockfish_body">التطبيق ده بيضم Stockfish، محرك الشطرنج المفتوح المصدر، كمكتبة أصلية.\nحقوق النشر (C) 2004-2026 لمطوري Stockfish (شوف AUTHORS).\nمرخّص تحت رخصة GNU العامة، الإصدار 3.\nالمصدر: https://github.com/official-stockfish/Stockfish\nوChessVision AI نفسه موزّع تحت GPLv3 عشان شروط المحرك المضمّن تتحقق.</string>
-    <string name="licence_opencv_body">كاشف الرقعة ومتعرّف القطع بيستخدموا تقنيات من OpenCV (الصور التكاملية، عتبة Otsu، الارتباط المتقاطع المُعيَّر). OpenCV مرخّص تحت Apache 2.0.\nالمصدر: https://github.com/opencv/opencv</string>
+    <string name="licence_opencv_body">كاشف الرقعة ومتعرّف القطع بيستخدموا تقنيات موصوفة في OpenCV (الصور التكاملية، عتبة Otsu، الارتباط المتقاطع المُعيَّر). مفيش كود OpenCV جوه التطبيق: الكاشف مكتوب من الصفر بـKotlin. OpenCV نفسه مرخّص تحت Apache 2.0.\nالمصدر: https://github.com/opencv/opencv</string>
     <string name="licence_chessjs_body">توليد النقلات القانونية والتعامل مع FEN بيتبعوا القواعد اللي بيستخدمها chess.js، حقوق النشر (c) 2025 Jeff Hlywa، رخصة BSD-2-Clause. تنفيذ Kotlin هنا كود أصلي مكتوب للمشروع ده.\nالمصدر: https://github.com/jhlywa/chess.js</string>
     <string name="licence_chessmenthol_body">اتشاف للمرجعية: https://github.com/ChessMenthol/ChessMenthol. الريبو ده ماكانش متاح أثناء التطوير، فمفيش كود منه متضمّن.</string>
     <string name="licence_androidx_body">Compose وRoom وLifecycle وNavigation وActivity تحت Apache 2.0، حقوق النشر لمشروع أندرويد المفتوح المصدر.</string>
@@ -236,4 +236,10 @@
     <string name="label_none">مفيش</string>
     <string name="licenses_source_note">نصوص التراخيص الكاملة موجودة مع كود المشروع في مجلد LICENSES/.</string>
     <string name="label_review_mode_body">التحليل في وضع المراجعة بس، وبيتشغّل جلسة واحدة في المرة من الشاشة الرئيسية. حارس اللعب المباشر مقفول افتراضيًا هو كمان، ولما تشغّله الاقتراحات بتتوقف لوحدها طول ما النقلات بتيجي بسرعة مباراة.</string>
+    <string name="guard_on_body">حماية اللعب المباشر شغالة: الاقتراحات بتتوقف لوحدها لما النقلات تيجي بسرعة مباراة، وبترجع بعد دقيقتين هدوء أو لما تدوس استئناف.</string>
+    <string name="guard_off_body">حماية اللعب المباشر مقفولة. الاقتراحات بتفضل تتحدّث طول اللعب السريع ومفيش حاجة بتتوقف لوحدها.</string>
+    <string name="label_yes">نعم</string>
+    <string name="label_no">لأ</string>
+    <string name="templates_count">القطع المتعلّمة: %1$d قالب</string>
+    <string name="templates_other_theme">القطع المتعلّمة: %1$d قالب — متعلّمة على ثيم رقعة تاني</string>
 </resources>

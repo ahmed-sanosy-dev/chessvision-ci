@@ -1,17 +1,17 @@
 package com.chessvision.ai.core.guard
 
+import android.content.Context
+import com.chessvision.ai.R
+
 /**
  * The one sentence the home screen shows about the live-play guard.
  *
- * Kept out of the composable so it can be asserted against the setting: the text has to describe
- * what the switch actually does, and the switch is off by default.
+ * It lives here so it can be asserted against the setting, and it reads from the Arabic resources: it used to be
+ * an English literal, which is the one thing an Arabic-first screen must not show.
  */
 object GuardCopy {
 
-    fun homeSummary(liveGuardEnabled: Boolean): String = if (liveGuardEnabled) {
-        "Live-play guard is on: suggestions pause automatically when moves arrive at game pace, " +
-            "and come back after two quiet minutes or when you tap resume."
-    } else {
-        "Live-play guard is off. Suggestions keep updating during fast play and nothing is paused automatically."
-    }
+    fun homeSummary(context: Context, liveGuardEnabled: Boolean): String = context.getString(
+        if (liveGuardEnabled) R.string.guard_on_body else R.string.guard_off_body,
+    )
 }

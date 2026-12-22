@@ -218,7 +218,10 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    com.chessvision.ai.core.guard.GuardCopy.homeSummary(settings.liveGuardEnabled),
+                    com.chessvision.ai.core.guard.GuardCopy.homeSummary(
+                        androidx.compose.ui.platform.LocalContext.current,
+                        settings.liveGuardEnabled,
+                    ),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = if (settings.liveGuardEnabled) ChessColors.Mint else ChessColors.Amber,
                 )

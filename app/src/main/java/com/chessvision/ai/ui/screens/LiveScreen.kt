@@ -346,7 +346,10 @@ fun LiveScreen(
                 Spacer(Modifier.height(8.dp))
                 StatRow(stringResource(R.string.label_confidence), recognition?.let { "${(it.confidence * 100).toInt()}%" } ?: "-")
                 StatRow(stringResource(R.string.label_squares_to_review), "${recognition?.squaresNeedingReview?.size ?: 0}")
-                StatRow(stringResource(R.string.label_position_legal), if (recognition?.legal == true) "yes" else "no")
+                StatRow(
+                    stringResource(R.string.label_position_legal),
+                    stringResource(if (recognition?.legal == true) R.string.label_yes else R.string.label_no),
+                )
                 StatRow(stringResource(R.string.label_status), shownBoard?.let { GameState.describe(GameState.status(it)) } ?: "-")
                 StatRow("FEN", shownBoard?.fen ?: "-")
                 StatRow(stringResource(R.string.label_last_move), lastMove?.san ?: "-")

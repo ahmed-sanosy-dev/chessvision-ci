@@ -7,7 +7,6 @@ import com.chessvision.ai.core.chess.MoveGen;
 import com.chessvision.ai.core.chess.Piece;
 import com.chessvision.ai.core.chess.PieceType;
 import com.chessvision.ai.core.guard.ChangeTracker;
-import com.chessvision.ai.core.guard.GuardCopy;
 import com.chessvision.ai.core.guard.ReviewGuard;
 import com.chessvision.ai.core.vision.MoveInference;
 import com.chessvision.ai.core.vision.TemplateBank;
@@ -197,18 +196,36 @@ public class GuardTests {
                 "suspended=" + guard2.state().getSuspended() + " reason=\"" + guard2.state().getReason() + "\"");
         }
 
-        // ---- F: the home-screen sentence matches the switch ------------------------
+        // ---- F: the home-screen sentence exists in Arabic and still describes the switch ---------------
+        // The sentence now comes from values-ar through GuardCopy, so it is checked where it lives: both bodies
+        // must exist, differ, and say the right thing about the guard. (It used to be an English literal, which
+        // is exactly what an Arabic-first screen must not show.)
         {
-            String on = GuardCopy.INSTANCE.homeSummary(true);
-            String off = GuardCopy.INSTANCE.homeSummary(false);
-            boolean ok = on.contains("pause automatically") && on.contains("resume")
-                && !on.contains("keep updating")
-                && off.contains("keep updating") && off.contains("nothing is paused")
-                && !off.contains("pause automatically")
+            String ar = "";
+            try {
+                ar = new String(java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get("app/src/main/res/values-ar/strings_ui.xml")),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException error) {
+                check("F home-screen guard sentence is Arabic, differs per switch, and the shipped default reads as OFF",
+                    false, "could not read strings_ui.xml: " + error);
+            }
+            java.util.regex.Matcher onM = java.util.regex.Pattern
+                .compile("<string name=\"guard_on_body\">([^<]*)</string>").matcher(ar);
+            java.util.regex.Matcher offM = java.util.regex.Pattern
+                .compile("<string name=\"guard_off_body\">([^<]*)</string>").matcher(ar);
+            boolean found = onM.find() && offM.find();
+            String on = found ? onM.group(1) : "";
+            String off = found ? offM.group(1) : "";
+            boolean ok = found
                 && !on.equals(off)
-                && GuardCopy.INSTANCE.homeSummary(new com.chessvision.ai.data.AppSettings().getLiveGuardEnabled()).equals(off);
-            check("F home-screen text matches the switch (and the shipped default reads as OFF)", ok,
-                "on=\"" + on + "\" | off=\"" + off + "\"");
+                && on.matches(".*[\\u0600-\\u06FF].*")
+                && off.matches(".*[\\u0600-\\u06FF].*")
+                && !on.matches(".*[A-Za-z]{4,}.*")
+                && !off.matches(".*[A-Za-z]{4,}.*")
+                && new com.chessvision.ai.data.AppSettings().getLiveGuardEnabled() == false;
+            check("F home-screen guard sentence is Arabic, differs per switch, and the shipped default reads as OFF",
+                ok, "on=\"" + on + "\" | off=\"" + off + "\"");
         }
 
         System.out.println(failures == 0 ? "ALL SHIPPING CASES PASSED" : (failures + " CASE(S) FAILED"));

@@ -159,7 +159,7 @@
     <string name="label_review_tool_intro">ChessVision is a training and review tool. Training mode is off by default and you turn it on </string>
     <string name="label_training_body">Off by default, and it never survives a restart. Turn it on for this session only, and only for your own training game or a bot: while it is on, analysis runs during live capture and the floating panel draws the move on the board. Using engine help in a game against a person breaks that site\'s rules.</string>
     <string name="licence_stockfish_body">This app bundles Stockfish, the open-source chess engine, as a native library.\nCopyright (C) 2004-2026 the Stockfish developers (see AUTHORS).\nLicensed under the GNU General Public License, version 3.\nSource: https://github.com/official-stockfish/Stockfish\nChessVision AI itself is distributed under the GPLv3 so the bundled engine\'s terms are honoured.</string>
-    <string name="licence_opencv_body">The board detector and piece recogniser implement techniques from OpenCV (integral images, Otsu-style thresholding, normalised cross-correlation). OpenCV is licensed under the Apache License 2.0.\nSource: https://github.com/opencv/opencv</string>
+    <string name="licence_opencv_body">The board detector and piece recogniser implement techniques described by OpenCV (integral images, Otsu-style thresholding, normalised cross-correlation). No OpenCV code is bundled: the detector is written from scratch in Kotlin. OpenCV itself is licensed under the Apache License 2.0.\nSource: https://github.com/opencv/opencv</string>
     <string name="licence_chessjs_body">Legal-move generation and FEN handling follow the rules used by chess.js, Copyright (c) 2025 Jeff Hlywa, BSD-2-Clause licence. The Kotlin implementation here is original code written for this project.\nSource: https://github.com/jhlywa/chess.js</string>
     <string name="licence_chessmenthol_body">Reviewed for reference: https://github.com/ChessMenthol/ChessMenthol. That repository could not be reached during development, so no code from it is included.</string>
     <string name="licence_androidx_body">Compose, Room, Lifecycle, Navigation and Activity are Apache License 2.0, Copyright The Android Open Source Project.</string>
@@ -236,4 +236,10 @@
     <string name="label_none">none</string>
     <string name="licenses_source_note">Full licence texts ship with the project source in the LICENSES/ directory.</string>
     <string name="label_review_mode_body">Analysis runs in review mode only, one session at a time from the home screen. The live-play guard is off by default too, and when you turn it on, suggestions pause by themselves while moves arrive at game pace.</string>
+    <string name="guard_on_body">Live-play guard is on: suggestions pause automatically when moves arrive at game pace, and come back after two quiet minutes or when you tap resume.</string>
+    <string name="guard_off_body">Live-play guard is off. Suggestions keep updating during fast play and nothing is paused automatically.</string>
+    <string name="label_yes">Yes</string>
+    <string name="label_no">No</string>
+    <string name="templates_count">Pieces learned: %1$d templates</string>
+    <string name="templates_other_theme">Pieces learned: %1$d templates, taught on another board theme</string>
 </resources>
