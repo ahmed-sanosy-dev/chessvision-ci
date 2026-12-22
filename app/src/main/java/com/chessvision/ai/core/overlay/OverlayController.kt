@@ -48,7 +48,9 @@ class OverlayController(
         if (view != null) return
         if (!canDrawOverlays()) return
 
-        val hud = OverlayHudView(service)
+        // Built from an Arabic context: a service context does not inherit the application's forced
+        // locale, so without this the card came out in the device's language.
+        val hud = OverlayHudView(service.withArabicLocale())
         hud.onAnalyze = {
             val training = container.training
             if (!training.isTraining()) {

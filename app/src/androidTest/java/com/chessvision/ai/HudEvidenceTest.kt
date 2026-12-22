@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.chessvision.ai.core.chess.Board
 import com.chessvision.ai.core.guard.ReviewGuard
 import com.chessvision.ai.core.overlay.OverlayHudView
+import com.chessvision.ai.core.overlay.withArabicLocale
 import com.chessvision.ai.core.vision.BoardReader
 import com.chessvision.ai.core.vision.LumaImage
 import com.chessvision.ai.core.vision.PieceClassifier
@@ -63,7 +64,9 @@ class HudEvidenceTest {
 
         lateinit var hud: OverlayHudView
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            hud = OverlayHudView(appContext)
+            // The same context the overlay service builds the card from, so the evidence shows the
+            // Arabic card the user actually sees, not the device locale's version.
+            hud = OverlayHudView(appContext.withArabicLocale())
             hud.render(
                 training = true,
                 captureActive = true,
