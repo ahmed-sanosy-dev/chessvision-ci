@@ -98,7 +98,10 @@ class HudEvidenceTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             hud.draw(Canvas(bitmap))
         }
-        val dir = appContext.getExternalFilesDir(null) ?: appContext.filesDir
+        // The app's own internal files directory, not the shared one: on API 34 the adb shell user cannot
+        // read /sdcard/Android/data/<package>/files, so a file there cannot be pulled out of the emulator
+        // ("cat: ... Permission denied", measured). The internal one is reachable with `adb shell run-as`.
+        val dir = appContext.filesDir
         val out = File(dir, "hud-analyze-enabled.png")
         FileOutputStream(out).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         android.util.Log.i("CVHUD", "hud evidence written to ${out.absolutePath} (${bitmap.width}x${bitmap.height}) fen=$fen")
