@@ -233,12 +233,32 @@ fun LiveScreen(
                 suggestion = if (guard.suggestionsAllowed) engine.bestMove?.let { Analysis.parseUci(it, shownBoard.fen) } else null,
             )
         } else {
+            // Two different problems, two different sentences. A frame that arrived black is a capture
+            // problem and no amount of board hunting will fix it; a clean frame with no board in it is a
+            // framing problem. The user was shown "no board detected" for both.
+            val stats = capture.lastStats
+            val black = stats != null && stats.isBlack
             Panel(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(R.string.label_no_board_detected),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                    color = ChessColors.TextSecondary,
-                )
+                Column {
+                    Text(
+                        stringResource(if (black) R.string.capture_frame_black else R.string.label_no_board_detected),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = if (black) ChessColors.Amber else ChessColors.TextSecondary,
+                    )
+                    if (stats != null) {
+                        Text(
+                            stringResource(
+                                R.string.capture_frame_stats,
+                                stats.meanLuma.toInt(),
+                                stats.uniqueColours,
+                                stats.maxLuma,
+                            ),
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                            color = ChessColors.TextSecondary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
             }
         }
 

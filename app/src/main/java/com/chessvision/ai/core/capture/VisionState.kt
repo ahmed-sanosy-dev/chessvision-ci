@@ -24,6 +24,8 @@ class VisionState {
          * screen content looks exactly like this, and the user has to be told rather than shown an empty board.
          */
         val blankFrames: Int = 0,
+        /** What the last captured frame actually held, so a black frame is never reported as "no board". */
+        val lastStats: FrameStats? = null,
     )
 
     val capture = MutableStateFlow(Capture())

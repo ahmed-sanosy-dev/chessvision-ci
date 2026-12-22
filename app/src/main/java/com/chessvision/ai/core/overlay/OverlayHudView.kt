@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.chessvision.ai.core.engine.EngineScore
 import com.chessvision.ai.core.guard.ReviewGuard
+import com.chessvision.ai.R
 
 /**
  * The floating analysis card, built from plain views.
@@ -24,21 +25,21 @@ import com.chessvision.ai.core.guard.ReviewGuard
 class OverlayHudView(context: Context) : LinearLayout(context) {
 
     private val dot = View(context)
-    private val statusText = label("idle", 10f, 0xFF9AA7BC.toInt())
+    private val statusText = label(context.getString(R.string.overlay_idle), 10f, 0xFF9AA7BC.toInt())
     private val scoreText = label("-", 22f, 0xFFE9EEF6.toInt()).apply { setTypeface(typeface, Typeface.BOLD) }
-    private val depthText = label("no analysis", 10f, 0xFF9AA7BC.toInt())
-    private val bestText = label("tap analyze", 12f, 0xFF3DDC97.toInt()).apply {
+    private val depthText = label(context.getString(R.string.overlay_no_analysis), 10f, 0xFF9AA7BC.toInt())
+    private val bestText = label(context.getString(R.string.overlay_tap_analyze), 12f, 0xFF3DDC97.toInt()).apply {
         typeface = Typeface.MONOSPACE
     }
     private val bannerText = label("", 11f, 0xFFFFB454.toInt())
-    private val fenText = label("no board detected", 9f, 0xFF9AA7BC.toInt()).apply {
+    private val fenText = label(context.getString(R.string.overlay_no_board), 9f, 0xFF9AA7BC.toInt()).apply {
         typeface = Typeface.MONOSPACE
         maxLines = 2
     }
     private val moveText = label("", 10f, 0xFF9AA7BC.toInt())
     private val evalBar = EvalBarView(context)
-    private val analyzeButton = pill("analyze", 0xFF3DDC97.toInt())
-    private val appButton = pill("app", 0xFF9AA7BC.toInt())
+    private val analyzeButton = pill(context.getString(R.string.overlay_analyze), 0xFF3DDC97.toInt())
+    private val appButton = pill(context.getString(R.string.overlay_app), 0xFF9AA7BC.toInt())
     private val banner = LinearLayout(context)
 
     private var bodyView: View? = null
@@ -157,27 +158,27 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
         val suggestions = training && guard.suggestionsAllowed && captureActive
         // With review off there is nothing to show, but the button must still lead somewhere.
         dot.setBackgroundColor(if (captureActive) 0xFF3DDC97.toInt() else 0xFFFF6B6B.toInt())
-        statusText.text = if (captureActive) "review" else "idle"
+        statusText.text = context.getString(if (captureActive) R.string.overlay_review else R.string.overlay_idle)
         evalBar.setScore(if (suggestions) score else null)
         scoreText.text = if (!suggestions) "-" else (score?.let { scoreTextOf(it) } ?: "-")
         scoreText.setTextColor(if (score?.isMate == true) 0xFFFFB454.toInt() else 0xFFE9EEF6.toInt())
         depthText.text = when {
-            depth > 0 -> "depth $depth"
-            thinking -> "thinking..."
-            else -> "no analysis"
+            depth > 0 -> context.getString(R.string.overlay_depth, depth)
+            thinking -> context.getString(R.string.overlay_thinking)
+            else -> context.getString(R.string.overlay_no_analysis)
         }
         bestText.text = when {
-            !training -> "tap analyze to review this board"
-            !suggestions -> "suggestions paused"
-            bestMove != null -> "best $bestMove"
-            else -> "tap analyze"
+            !training -> context.getString(R.string.overlay_tap_to_review)
+            !suggestions -> context.getString(R.string.overlay_suggestions_paused)
+            bestMove != null -> context.getString(R.string.overlay_best, bestMove)
+            else -> context.getString(R.string.overlay_tap_analyze)
         }
         bestText.setTextColor(if (suggestions) 0xFF3DDC97.toInt() else 0xFFFFB454.toInt())
         banner.visibility = if (!guard.suggestionsAllowed) View.VISIBLE else View.GONE
-        fenText.text = fen ?: "no board detected"
-        moveText.text = lastMove?.let { "last move $it" } ?: ""
+        fenText.text = fen ?: context.getString(R.string.overlay_no_board)
+        moveText.text = lastMove?.let { context.getString(R.string.overlay_last_move, it) } ?: ""
         // Review off: the button turns review on. Review on: it asks for analysis.
-        analyzeButton.text = if (!training) "review" else "analyze"
+        analyzeButton.text = context.getString(if (!training) R.string.overlay_review else R.string.overlay_analyze)
         analyzeButton.isEnabled = fen != null && (if (training) suggestions else true)
         analyzeButton.alpha = if (analyzeButton.isEnabled) 1f else 0.4f
     }

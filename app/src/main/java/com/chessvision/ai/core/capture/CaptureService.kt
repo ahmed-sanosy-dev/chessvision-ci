@@ -278,13 +278,13 @@ class CaptureService : Service() {
     }
 
     /** Counts frames that carry no picture, so the UI can say so instead of showing an empty board. */
-    private fun noteFrameQuality(mean: Float) {
-        val blank = com.chessvision.ai.core.capture.CaptureHealth.isBlank(mean)
+    private fun noteFrameQuality(image: com.chessvision.ai.core.vision.LumaImage) {
+        val stats = com.chessvision.ai.core.capture.CaptureHealth.statsOf(
+            image.width, image.height, image.data, image.rgb,
+        )
         val state = vision.capture.value
-        val next = if (blank) state.blankFrames + 1 else 0
-        if (next != state.blankFrames) {
-            vision.capture.value = state.copy(blankFrames = next)
-        }
+        val next = if (stats.isBlack) state.blankFrames + 1 else 0
+        vision.capture.value = state.copy(blankFrames = next, lastStats = stats)
     }
 
     private fun grabFrame() {
@@ -296,7 +296,7 @@ class CaptureService : Service() {
             val luma = toLuma(image, ANALYSIS_MAX_WIDTH)
             // A frame with no picture in it is not a board with no pieces: count it so the screen can say the
             // device is not handing over its content, instead of showing an empty board as if it read one.
-            noteFrameQuality(luma.data.average().toFloat())
+            noteFrameQuality(luma)
             val preview = toPreview(image, PREVIEW_MAX_WIDTH)
             val result = container.frameProcessor.process(luma, ticket) ?: return
             val quad = result?.quad

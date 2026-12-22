@@ -242,4 +242,19 @@
     <string name="label_no">No</string>
     <string name="templates_count">Pieces learned: %1$d templates</string>
     <string name="templates_other_theme">Pieces learned: %1$d templates, taught on another board theme</string>
+    <string name="overlay_idle">idle</string>
+    <string name="overlay_review">review</string>
+    <string name="overlay_analyze">analyze</string>
+    <string name="overlay_app">app</string>
+    <string name="overlay_no_analysis">no analysis</string>
+    <string name="overlay_thinking">thinking...</string>
+    <string name="overlay_depth">depth %1$d</string>
+    <string name="overlay_no_board">no board detected</string>
+    <string name="overlay_tap_analyze">tap analyze</string>
+    <string name="overlay_tap_to_review">tap analyze to review this board</string>
+    <string name="overlay_suggestions_paused">suggestions paused</string>
+    <string name="overlay_best">best %1$s</string>
+    <string name="overlay_last_move">last move %1$s</string>
+    <string name="capture_frame_black">The frame that arrived is black. Capture is running but the screen content is not reaching the app, so there is nothing to read. A board cannot be found in a black frame.</string>
+    <string name="capture_frame_stats">Last frame: mean %1$d, %2$d colours, brightest %3$d</string>
 </resources>

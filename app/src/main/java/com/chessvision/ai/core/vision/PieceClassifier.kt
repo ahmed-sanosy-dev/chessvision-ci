@@ -66,6 +66,9 @@ class PieceClassifier(private val bank: TemplateBank) {
         // Measured on the 300-image corpus with tools/CorpusEval.java; the properties below exist so a
         // JVM measurement can sweep them without a rebuild. Unset, they read as the tuned defaults.
         private val TEMPLATE_ACCEPT: Float = Tuning.float("cv.templateAccept", 0.80f)
+
+        /** How much of the match threshold a highlighted (washed) square gets back; see [classify]. */
+        private val WASHED_SLACK: Float = Tuning.float("cv.washedSlack", 0.08f)
         /** Minimum NCC for a template rendered from open-source artwork to be believed. */
         // A piece whose best match is 0.55 is usually the right piece on a set nobody taught: the
         // score falls with artwork, shading and screen scaling long before the shape stops being
@@ -517,14 +520,22 @@ class PieceClassifier(private val bank: TemplateBank) {
                 debug(patch.square, "shiftSearch %.3f -> %.3f" to arrayOf<Any>(match?.third ?: -1f, shifted?.third ?: -1f))
                 if (shifted != null && (match == null || shifted.third > match.third)) match = shifted
             }
-            if (match != null && match.third >= TEMPLATE_ACCEPT) {
+            // A square the other app is highlighting (the last move's from and to squares) is not one of
+            // the board's two colours, and the wash over it costs the piece a few points of match: measured
+            // on Ahmed's mid-game frame, the black queen on a highlighted c4 came back at 0.746 against a
+            // 0.80 threshold and the square read as empty, silently. On a highlighted square the match is
+            // accepted a little lower and always marked for review, so the user sees the square instead of
+            // the app quietly dropping a piece.
+            val washed = abs(cornerMedian(patch) - squareColour) > boardContrast * 0.35f
+            val accept = if (washed) TEMPLATE_ACCEPT - WASHED_SLACK else TEMPLATE_ACCEPT
+            if (match != null && match.third >= accept) {
                 return SquareReading(
                     square = patch.square,
                     occupied = true,
                     color = match.second,
                     type = match.first,
                     confidence = match.third.coerceAtMost(0.97f),
-                    needsReview = match.third < 0.90f,
+                    needsReview = washed || match.third < 0.90f,
                     inkRatio = 0f,
                 )
             }

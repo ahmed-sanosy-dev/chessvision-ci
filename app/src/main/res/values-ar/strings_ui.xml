@@ -242,4 +242,19 @@
     <string name="label_no">لأ</string>
     <string name="templates_count">القطع المتعلّمة: %1$d قالب</string>
     <string name="templates_other_theme">القطع المتعلّمة: %1$d قالب — متعلّمة على ثيم رقعة تاني</string>
+    <string name="overlay_idle">واقف</string>
+    <string name="overlay_review">مراجعة</string>
+    <string name="overlay_analyze">تحليل</string>
+    <string name="overlay_app">التطبيق</string>
+    <string name="overlay_no_analysis">مفيش تحليل</string>
+    <string name="overlay_thinking">بيفكر…</string>
+    <string name="overlay_depth">عمق %1$d</string>
+    <string name="overlay_no_board">مفيش رقعة ظاهرة</string>
+    <string name="overlay_tap_analyze">اضغط تحليل</string>
+    <string name="overlay_tap_to_review">اضغط تحليل لمراجعة الرقعة دي</string>
+    <string name="overlay_suggestions_paused">الاقتراحات متوقفة</string>
+    <string name="overlay_best">الأفضل %1$s</string>
+    <string name="overlay_last_move">آخر نقلة %1$s</string>
+    <string name="capture_frame_black">الإطار اللي وصل أسود. الالتقاط شغال بس محتوى الشاشة مش بيوصل للتطبيق، فمفيش حاجة تتقرأ. مفيش رقعة تتلاقى في إطار أسود.</string>
+    <string name="capture_frame_stats">آخر إطار: متوسط %1$d، ألوان %2$d، أعلى %3$d</string>
 </resources>
