@@ -71,6 +71,9 @@ object BoardDetector {
     private const val MAX_CANDIDATES = 10
 
 
+    /** Weight of the weakest of the nine grid lines when a grid fit is scored; see [lockAxis]. */
+    private const val WEAK_LINE_WEIGHT = 0.8f
+
     private const val WORK_MAX_SIDE = 900
 
     fun detect(image: LumaImage): BoardDetection? {
@@ -85,15 +88,20 @@ object BoardDetector {
             coarse.quad.sideEstimate * factor,
         )
         quad = refine(image, quad)
-        // A checkerboard repeats every cell, so the coarse score cannot tell the board from the same
-        // board shifted by whole cells. What does not repeat is what lies just OUTSIDE the board: at
-        // the true border that strip is page background, flat; one cell in, the same strip is the
-        // board's own alternating squares. The phase is chosen on that flatness.
+        // The coarse window can be a cell or two short of the board, because pieces sitting on the
+        // squares lower a score built from the 64 cell means (measured on a real phone frame: 394 px
+        // guessed for a 485 px board). Edge walking cannot repair a 20% size error. So the grid is
+        // placed from the grid lines themselves, which pieces do not break.
+        quad = gridLock(image, quad) ?: quad
+        // A grid line set repeats every cell, so neither the coarse score nor the line fit can tell the
+        // board from the same board shifted by whole cells; the fit settles spacing, the phase is left
+        // to the border. What does not repeat is what lies just OUTSIDE the board: at the true border
+        // that strip is page background, flat; one cell in, the same strip is the board's own
+        // alternating squares. The phase is chosen on that flatness.
         quad = disambiguate(image, quad)
-        // The phase is settled; now place the whole grid. Fitting the nine line positions together
-        // (offset and spacing by least squares) is what gets the edges to sub-pixel: moving each
-        // edge on its own is thrown off by pieces sitting on the outer lines.
-        quad = fitGrid(image, quad) ?: refine(image, quad)
+        // Fitting the nine line positions together (offset and spacing by least squares) gets the
+        // edges to sub-pixel: moving each edge on its own is thrown off by pieces on the outer lines.
+        quad = fitGrid(image, quad) ?: quad
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
@@ -609,6 +617,91 @@ object BoardDetector {
      * Sampled near each cell's corners, not its centre, because a piece covers the middle.
      */
     data class BoardCheck(val ok: Boolean, val contrast: Float, val consistency: Float, val reason: String)
+
+    /**
+     * Places the board's own 8x8 grid from the grid lines, and returns null when no fit is plausible.
+     *
+     * Every internal grid line runs the board's full height or width and is a colour boundary along
+     * that whole run, so its edge energy stays high even where pieces cover part of it. Pieces add
+     * edges of their own, but at positions that do not line up across the board, and the band average
+     * dilutes them. Scoring all nine lines at once over offset and spacing therefore recovers both the
+     * phase and the size, which the cell-mean coarse score cannot.
+     */
+    private fun gridLock(image: LumaImage, quad: BoardQuad): BoardQuad? {
+        val guess = quad.sideEstimate / 8f
+        if (guess < 5f) return null
+        val x = lockAxis(image, quad, vertical = true, guess = guess) ?: return null
+        val y = lockAxis(image, quad, vertical = false, guess = guess) ?: return null
+        val (x0, cellX) = x
+        val (y0, cellY) = y
+        if (cellX < guess * 0.78f || cellX > guess * 1.28f) return null
+        if (cellY < guess * 0.78f || cellY > guess * 1.28f) return null
+        val x1 = x0 + 8 * cellX
+        val y1 = y0 + 8 * cellY
+        if (x0 < 1f || y0 < 1f || x1 >= image.width - 1 || y1 >= image.height - 1) return null
+        return BoardQuad(x0, y0, x1, y0, x1, y1, x0, y1)
+    }
+
+    /**
+     * (origin, spacing) of the nine lines on one axis, chosen so that every line is an edge.
+     *
+     * The objective is the mean line energy plus a weight on the weakest line: a fit that nails eight
+     * lines and misses one is a fit half a cell off somewhere, and the mean alone would still like it.
+     */
+    private fun lockAxis(image: LumaImage, quad: BoardQuad, vertical: Boolean, guess: Float): Pair<Float, Float>? {
+        val cross0 = if (vertical) quad.y0 else quad.x0
+        val cross1 = if (vertical) quad.y3 else quad.x1
+        val span = (if (vertical) image.width else image.height)
+        val guessOrigin = if (vertical) quad.x0 else quad.y0
+        val bandFrom = (cross0 + guess * 0.25f).toInt().coerceAtLeast(1)
+        val bandTo = (cross1 - guess * 0.25f).toInt().coerceAtMost((if (vertical) image.height else image.width) - 2)
+        if (bandTo - bandFrom < 4) return null
+
+        // Energy profile for one pixel column (or row), computed once for the whole search range.
+        val from = (guessOrigin - guess * 1.3f).toInt().coerceAtLeast(1)
+        val to = (guessOrigin + 9 * guess + guess * 1.3f).toInt().coerceAtMost(span - 2)
+        if (to - from < 9) return null
+        val profile = FloatArray(to - from + 1)
+        for (at in from..to) {
+            var acc = 0f
+            var n = 0
+            for (t in bandFrom..bandTo) {
+                val a = if (vertical) image.at(at + 1, t) else image.at(t, at + 1)
+                val b = if (vertical) image.at(at - 1, t) else image.at(t, at - 1)
+                acc += abs(a - b)
+                n++
+            }
+            profile[at - from] = if (n > 0) acc / n else 0f
+        }
+
+        var bestOrigin = guessOrigin
+        var bestCell = guess
+        var bestScore = -1f
+        var cell = guess * 0.78f
+        while (cell <= guess * 1.28f) {
+            val reach = cell * 0.7f
+            var origin = guessOrigin - reach
+            while (origin <= guessOrigin + reach) {
+                if (origin - from >= 0 && origin + 8 * cell - from <= to) {
+                    var sum = 0f
+                    var weakest = Float.MAX_VALUE
+                    for (k in 0..8) {
+                        val idx = (origin + k * cell).toInt() - from
+                        if (idx < 0 || idx >= profile.size) continue
+                        val e = profile[idx]
+                        sum += e
+                        if (e < weakest) weakest = e
+                    }
+                    val score = sum / 9f + WEAK_LINE_WEIGHT * weakest
+                    if (score > bestScore) { bestScore = score; bestOrigin = origin; bestCell = cell }
+                }
+                origin += 0.5f
+            }
+            cell += 0.25f
+        }
+        if (bestScore <= 0f) return null
+        return bestOrigin to bestCell
+    }
 
     fun checkBoard(image: LumaImage, quad: BoardQuad): BoardCheck {
         val sampler = QuadSampler(quad)
