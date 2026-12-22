@@ -241,6 +241,22 @@ if launch_app; then
   timeout 30 adb exec-out screencap -p > artifacts/screen-3d-corners.png || true
   adb shell uiautomator dump /sdcard/ui-corners.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui-corners.xml artifacts/ui-corners.xml >/dev/null 2>&1 || true
+
+  # The screens the review pass has to look at: history and settings (and the licences screen behind settings).
+  tap_text "السجل" || true
+  sleep 3
+  timeout 30 adb exec-out screencap -p > artifacts/screen-5-history.png || true
+  tap_text "الإعدادات" || true
+  sleep 3
+  timeout 30 adb exec-out screencap -p > artifacts/screen-6-settings.png || true
+  adb shell input swipe 540 1700 540 900 300 || true
+  sleep 2
+  timeout 30 adb exec-out screencap -p > artifacts/screen-6b-settings-scrolled.png || true
+  tap_text "التراخيص" || true
+  sleep 3
+  timeout 30 adb exec-out screencap -p > artifacts/screen-7-licenses.png || true
+  tap_text "الرئيسية" || true
+  sleep 2
 else
   # No app on screen: keep the still so the failure is visible, and say so in the artifacts.
   timeout 30 adb exec-out screencap -p > artifacts/screen-3-app.png || true
