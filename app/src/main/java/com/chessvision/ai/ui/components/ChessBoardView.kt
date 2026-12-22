@@ -105,28 +105,8 @@ fun ChessBoardView(
                     ) {
                         val piece = board.pieceAt(square)
                         if (piece != null) {
-                            val white = piece.color == ChessColor.WHITE
-                            // A white glyph on the light square is 1.12:1 against it - eight of the sixteen
-                            // starting pieces were invisible. The glyph keeps its real colour and gets an
-                            // outline in the opposite one, so it reads on any square without pretending to be
-                            // the other colour.
-                            val outline = if (white) ChessColors.PieceOutlineDark else ChessColors.PieceOutlineLight
-                            val fill = if (white) ChessColors.WhitePiece else ChessColors.BlackPiece
-                            val glyphStyle = androidx.compose.ui.text.TextStyle(
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.Normal,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                text = piece.glyph,
-                                style = glyphStyle.copy(
-                                    color = outline,
-                                    // Double width, drawn behind the fill: half of it lands outside the glyph and the fill stays
-                                    // whole. A centred 4f stroke would eat 2px of the piece itself.
-                                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 8f),
-                                ),
-                            )
-                            Text(text = piece.glyph, style = glyphStyle.copy(color = fill))
+                            // Same renderer as the piece palette, so a piece looks the same in both places.
+                            PieceGlyph(piece = piece, fontSize = 30.sp)
                         }
                         if (needsReview) {
                             Box(

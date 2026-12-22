@@ -9,7 +9,7 @@
     <string name="cancel">إلغاء</string>
     <string name="check_the_board">راجع الرقعة</string>
     <string name="clear">مسح</string>
-    <string name="clear_brush">مسح الفرشاة</string>
+    <string name="clear_brush">شيل الفرشاة</string>
     <string name="clear_taps">مسح اللمسات</string>
     <string name="correct_board">تصحيح الرقعة</string>
     <string name="correct_the_board">صحّح الرقعة</string>
@@ -90,8 +90,8 @@
     <string name="label_depth_cap">حد العمق</string>
     <string name="label_engine_state">حالة المحرك</string>
     <string name="label_engine">المحرك</string>
-    <string name="label_erase">مسح</string>
-    <string name="label_erasing">بيمسح</string>
+    <string name="label_erase">امسح الرقعة</string>
+    <string name="label_erasing">بتتمسح</string>
     <string name="label_fen_loaded">تم تحميل FEN</string>
     <string name="label_floating_overlay">الكارت العايم</string>
     <string name="label_frames_per_second">إطار في الثانية</string>
@@ -234,4 +234,6 @@
     <string name="score_none">-</string>
     <string name="label_position_summary">الدور لـ%1$s · التبييت: %2$s · التجاوز: %3$s</string>
     <string name="label_none">مفيش</string>
+    <string name="licenses_source_note">نصوص التراخيص الكاملة موجودة مع كود المشروع في مجلد LICENSES/.</string>
+    <string name="label_review_mode_body">التحليل في وضع المراجعة بس، وبيتشغّل جلسة واحدة في المرة من الشاشة الرئيسية. حارس اللعب المباشر مقفول افتراضيًا هو كمان، ولما تشغّله الاقتراحات بتتوقف لوحدها طول ما النقلات بتيجي بسرعة مباراة.</string>
 </resources>

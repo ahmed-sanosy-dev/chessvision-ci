@@ -106,9 +106,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenLicenses: () -> Unit) {
                 SectionLabel(stringResource(R.string.label_review_mode))
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.label_review_tool_intro) +
-                        "for one session at a time from the home screen; the live-play guard is off by default too, and " +
-                        "when you turn it on, suggestions pause by themselves while moves arrive at game pace.",
+                    stringResource(R.string.label_review_mode_body),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     color = ChessColors.TextSecondary,
                 )

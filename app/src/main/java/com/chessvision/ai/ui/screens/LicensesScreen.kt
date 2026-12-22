@@ -104,7 +104,7 @@ fun LicensesScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Text(
-            "Full licence texts ship with the project source in the LICENSES/ directory.",
+            stringResource(R.string.licenses_source_note),
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             color = ChessColors.TextSecondary,

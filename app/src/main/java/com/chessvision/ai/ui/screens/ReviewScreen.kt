@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +45,7 @@ import com.chessvision.ai.ui.scoreText
 import com.chessvision.ai.ui.validationSummary
 import com.chessvision.ai.core.chess.PieceType
 import com.chessvision.ai.ui.components.ChessBoardView
+import com.chessvision.ai.ui.components.PieceGlyph
 import com.chessvision.ai.ui.components.Panel
 import com.chessvision.ai.ui.components.SectionLabel
 import com.chessvision.ai.ui.theme.ChessColors
@@ -76,16 +79,41 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
-            Text(
-                text = stringResource(R.string.label_fen_prefix) + board.fen,
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
-                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
-                ),
-                color = ChessColors.Mint,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            )
+            val fenScroll = rememberScrollState()
+            Box {
+                Text(
+                    text = stringResource(R.string.label_fen_prefix) + board.fen,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    ),
+                    color = ChessColors.Mint,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.horizontalScroll(fenScroll),
+                )
+                // A cut-off FEN with no sign that it scrolls reads as a broken string, and the part that is
+                // missing is the castling and en passant fields. Fade the edge and point at it while there is
+                // more to the right.
+                if (fenScroll.maxValue > 0 && fenScroll.value < fenScroll.maxValue) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(34.dp)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    listOf(androidx.compose.ui.graphics.Color.Transparent, ChessColors.Ink),
+                                )
+                            ),
+                    )
+                    Text(
+                        text = "›",
+                        color = ChessColors.Mint,
+                        fontSize = 14.sp,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+            }
         }
         Text(
             stringResource(
@@ -295,12 +323,9 @@ private fun PaletteChip(piece: Piece, selected: Boolean, onClick: () -> Unit) {
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            piece.glyph,
-            fontSize = 24.sp,
-            color = if (piece.color == ChessColor.WHITE) ChessColors.WhitePiece else ChessColors.BlackPiece,
-            fontWeight = FontWeight.Normal,
-        )
+        // The same renderer the board uses: the bare glyph is line art and looked like an empty frame next to
+        // the board's pieces.
+        PieceGlyph(piece = piece, fontSize = 24.sp)
     }
 }
 

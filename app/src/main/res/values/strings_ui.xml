@@ -9,7 +9,7 @@
     <string name="cancel">Cancel</string>
     <string name="check_the_board">Check the board</string>
     <string name="clear">Clear</string>
-    <string name="clear_brush">Clear brush</string>
+    <string name="clear_brush">Drop the brush</string>
     <string name="clear_taps">Clear taps</string>
     <string name="correct_board">Correct board</string>
     <string name="correct_the_board">Correct the board</string>
@@ -90,8 +90,8 @@
     <string name="label_depth_cap">Depth cap</string>
     <string name="label_engine_state">Engine state</string>
     <string name="label_engine">Engine</string>
-    <string name="label_erase">Erase</string>
-    <string name="label_erasing">Erasing</string>
+    <string name="label_erase">Clear the board</string>
+    <string name="label_erasing">Clearing</string>
     <string name="label_fen_loaded">FEN loaded</string>
     <string name="label_floating_overlay">Floating overlay</string>
     <string name="label_frames_per_second">Frames per second</string>
@@ -234,4 +234,6 @@
     <string name="score_none">-</string>
     <string name="label_position_summary">Side to move: %1$s · castling: %2$s · en passant: %3$s</string>
     <string name="label_none">none</string>
+    <string name="licenses_source_note">Full licence texts ship with the project source in the LICENSES/ directory.</string>
+    <string name="label_review_mode_body">Analysis runs in review mode only, one session at a time from the home screen. The live-play guard is off by default too, and when you turn it on, suggestions pause by themselves while moves arrive at game pace.</string>
 </resources>
