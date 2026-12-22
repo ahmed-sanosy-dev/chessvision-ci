@@ -13,8 +13,8 @@ android {
         applicationId = "com.chessvision.ai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.5.1"
+        versionCode = 12
+        versionName = "1.5.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phones are arm64. The emulator used for on-device verification is x86_64, so the ABI set
         // is a build input: ./gradlew -Pabis=arm64-v8a,x86_64 assembleDebug

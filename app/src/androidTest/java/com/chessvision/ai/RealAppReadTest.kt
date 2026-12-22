@@ -129,6 +129,11 @@ class RealAppReadTest {
      * step for the coarse pass to score, and the search used to settle on a small window inside the board and
      * then report no board at all (measured: a 475x474 crop of a real board, "NO DETECTION"). The frame is now
      * accepted as the board itself when it is near-square and every cell alternates.
+     *
+     * The fixture is the start position on purpose. A mid-game crop of the same board reads as "White has 0
+     * kings" with no learned template bank, because that piece set needs learning first; the point of this test
+     * is the crop, not the piece set, so it uses the frame that reads cold. Measured on this crop: quad
+     * 0.5,0.5 side 476, FEN equals the start position, legal.
      */
     @Test
     fun findsABoardThatFillsTheFrame() {
@@ -142,9 +147,18 @@ class RealAppReadTest {
             "the detected board covers only ${(quad.sideEstimate / luma.width * 100).toInt()}% of the frame",
             quad.sideEstimate > luma.width * 0.97f,
         )
-        val read = BoardReader.read(luma, PieceClassifier(TemplateBank()), null, quad, null, false)
-        assertNotNull("no read on a frame that is all board", read)
-        assertTrue("the read of a frame that is all board must be legal", read!!.legal)
+        val outcome = BoardReader.readOutcome(
+            luma, PieceClassifier(TemplateBank()), null, quad, null, false, null,
+        )
+        val read = outcome.first
+        assertNotNull("no read on a frame that is all board: ${outcome.second}", read)
+        android.util.Log.i("CVREAL", "fill-frame read ${read!!.board.fen} legal=${read.legal}")
+        assertTrue("the read of a frame that is all board must be legal", read.legal)
+        assertEquals(
+            "a board cropped out of its page still shows the position on it",
+            startFen.substringBefore(' '),
+            read.board.fen.substringBefore(' '),
+        )
     }
 
     private fun assetImage(name: String): LumaImage {

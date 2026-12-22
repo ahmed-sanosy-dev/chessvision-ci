@@ -1612,3 +1612,19 @@ frames" so a green run cannot be read as "capture was tested".
 What ImportReadTest does cover on real frames: the shipping detector, `learnFromConfirmed`, and
 `BoardReader.readOutcome` on decoded images. What it does not cover: MediaProjection itself, the floating
 overlay, and the live pipeline glue between them.
+
+## 22 Dec: 1.5.2
+
+Contents of 1.5.2, all of it measured on real frames or on the emulator:
+
+- The floating card is Arabic and right-to-left end to end. Every line sits on the right edge with the same
+  alignment, the action label is on the right, and the FEN stays left-to-right inside the right-to-left card.
+  Rendered evidence: the card drawn by the real `OverlayHudView` after a real read.
+- The card draws a black frame with the rank and file numbers.
+- The detector accepts a board that fills the frame, with no page margin around it: a 475x474 crop of a real
+  board went from NO DETECTION to 64 of 64, at the start position and mid-game, while every existing fixture
+  kept the identical quad. Fixture `board_only_01.png`, test `findsABoardThatFillsTheFrame`.
+- A debug-only accessibility tree inspector (`TreeInspectorService`), built into debug builds only and absent
+  from any release build.
+
+The run this version was built from is recorded in the release notes.
