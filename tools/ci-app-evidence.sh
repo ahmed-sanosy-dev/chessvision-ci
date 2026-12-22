@@ -271,4 +271,7 @@ sleep 24
 kill $RECORD_PID 2>/dev/null || true
 sleep 2
 timeout 90 adb pull /sdcard/demo.mp4 artifacts/run.mp4 || true
+# The floating card drawn with a board that was actually read, from HudEvidenceTest. It is a render of the
+# real card on the device, not a live capture: the emulator's MediaProjection delivers no picture.
+timeout 30 adb pull /sdcard/Android/data/com.chessvision.ai.debug/files/hud-analyze-enabled.png artifacts/hud-analyze-enabled.png || true
 timeout 30 adb exec-out screencap -p > artifacts/screen-4-after-recording.png || true
