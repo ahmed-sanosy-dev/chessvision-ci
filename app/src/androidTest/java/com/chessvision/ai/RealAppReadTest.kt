@@ -82,6 +82,41 @@ class RealAppReadTest {
         assertTrue("the second read must be legal", after.legal)
     }
 
+    /**
+     * The frame from the field that reported "no board detected".
+     *
+     * It is the same screen as [readsARealChessAppsBoardWithoutTeaching], a full frame with the app's own
+     * toolbar, status bar and overlay around the board, and it failed while that one passed. The coarse
+     * pass scored the board at 394 px for a 485 px board because the pieces break the cell alternation,
+     * and the phase step then moved the quad 51 px further out. Measured here, not in a harness: the quad
+     * must land on the board's own corners, and the read must be legal.
+     */
+    @Test
+    fun findsTheBoardOnTheFrameThatFailedInTheField() {
+        val luma = assetImage("ahmed_frame_no_detect.jpg")
+        val detection = BoardDetector.detect(luma)
+        assertNotNull("the detector found no board on the frame that failed in the field", detection)
+        val quad = detection!!.quad
+        android.util.Log.i(
+            "CVREAL",
+            "field frame quad ${quad.x0},${quad.y0} side ${quad.sideEstimate} score ${detection.score}",
+        )
+        // Measured on that frame: the board's corners are (50.4, 215.7) and (524.6, 695.0), side 476.8.
+        assertEquals("board left edge", 50.4f, quad.x0, 6f)
+        assertEquals("board top edge", 215.7f, quad.y0, 6f)
+        assertEquals("board side", 476.8f, quad.sideEstimate, 8f)
+
+        val read = BoardReader.read(luma, PieceClassifier(TemplateBank()), null, quad, null, false)
+        assertNotNull("no read on the field frame", read)
+        android.util.Log.i("CVREAL", "field frame read ${read!!.board.fen} legal=${read.legal}")
+        assertTrue("the field frame's read must be legal", read.legal)
+        assertEquals(
+            "the field frame shows the initial position",
+            startFen.substringBefore(' '),
+            read.board.fen.substringBefore(' '),
+        )
+    }
+
     private fun assetImage(name: String): LumaImage {
         val bitmap: Bitmap = context.assets.open(name).use { BitmapFactory.decodeStream(it) }
         val w = bitmap.width
