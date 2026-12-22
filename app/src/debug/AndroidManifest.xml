@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only. The tree inspector is a measuring tool: it exists so the accessibility structure of a
+  target chess app can be checked before anything is built on it. Shipping it in a product build would put an
+  accessibility service in the hands of every user for no reason, and an accessibility service outside an
+  accessibility purpose carries a Play policy risk. Debug builds are what get handed over for testing, so the
+  tool travels with them and stays out of anything else.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name=".core.inspect.TreeInspectorService"
+            android:exported="false"
+            android:label="@string/tree_inspector_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/tree_inspector" />
+        </service>
+    </application>
+</manifest>

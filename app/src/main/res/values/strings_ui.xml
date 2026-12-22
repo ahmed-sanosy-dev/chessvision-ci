@@ -257,4 +257,6 @@
     <string name="overlay_last_move">last move %1$s</string>
     <string name="capture_frame_black">The frame that arrived is black. Capture is running but the screen content is not reaching the app, so there is nothing to read. A board cannot be found in a black frame.</string>
     <string name="capture_frame_stats">Last frame: mean %1$d, %2$d colours, brightest %3$d</string>
+    <string name="tree_inspector_label">Tree inspector</string>
+    <string name="tree_inspector_description">Lists the structure of the app in front as text, so a chess app can be checked for readable board squares. It reads nothing else and sends nothing anywhere.</string>
 </resources>
