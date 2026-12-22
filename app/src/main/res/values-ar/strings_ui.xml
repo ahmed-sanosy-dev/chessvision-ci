@@ -259,4 +259,6 @@
     <string name="capture_frame_stats">آخر إطار: متوسط %1$d، ألوان %2$d، أعلى %3$d</string>
     <string name="tree_inspector_label">فاحص شجرة العناصر</string>
     <string name="tree_inspector_description">بيسجّل شكل التطبيق اللي قدامك كنص، عشان نتأكد إذا كان تطبيق الشطرنج بيوفّر مربعات مقروءة. مش بيقرا حاجة تانية ومش بيبعت حاجة لأي مكان.</string>
+    <string name="overlay_live_play_title">اتكشف لعب مباشر</string>
+    <string name="overlay_live_play_body">التحليل متوقف. افتح التطبيق ترجع لوضع المراجعة.</string>
 </resources>

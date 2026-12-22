@@ -133,9 +133,9 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
         banner.orientation = VERTICAL
         banner.setBackgroundColor(0x1FFFB454)
         banner.setPadding(dp(8f).toInt(), dp(6f).toInt(), dp(8f).toInt(), dp(6f).toInt())
-        val title = label("Live play detected", 11f, 0xFFFFB454.toInt()).apply { setTypeface(typeface, Typeface.BOLD) }
+        val title = label(context.getString(R.string.overlay_live_play_title), 11f, 0xFFFFB454.toInt()).apply { setTypeface(typeface, Typeface.BOLD) }
         banner.addView(title)
-        banner.addView(label("Analysis paused - open the app to resume review mode.", 10f, 0xFF9AA7BC.toInt()))
+        banner.addView(label(context.getString(R.string.overlay_live_play_body), 10f, 0xFF9AA7BC.toInt()))
         banner.visibility = View.GONE
         return banner
     }
