@@ -56,6 +56,9 @@ class EngineRunTest {
 
     @Test
     fun stockfishAnalysesThePositionTheReaderRead() {
+        // The engine itself is proven by EngineSelfTest on a fixed FEN; this test only adds the capture
+        // path in front of it, which the emulator cannot deliver. It runs on real hardware.
+        CaptureAvailability.skipCaptureOnEmulator("EngineRunTest.stockfishAnalysesThePositionTheReaderRead")
         assertTrue("BoardLab did not put a board on screen", openBoardLab(midFen))
         val rect = boardRect()
         assertNotNull("BoardLab never printed its rect", rect)

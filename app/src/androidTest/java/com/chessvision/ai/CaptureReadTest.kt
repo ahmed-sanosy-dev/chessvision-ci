@@ -412,6 +412,9 @@ class CaptureReadTest {
 
     @Test
     fun readsTheBoardItIsPointedAt() {
+        // Emulator: the capture hands back black frames, so this would fail on the display, not on the
+        // reader. It runs on real hardware, where a broken capture must fail.
+        CaptureAvailability.skipCaptureOnEmulator("CaptureReadTest.readsTheBoardItIsPointedAt")
         // A training game, frame by frame: the initial position, then two positions from a real
         // opening. The reader has to follow the board as it changes, not just recognise one board.
         val scenarios = listOf(

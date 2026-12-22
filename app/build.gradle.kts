@@ -90,3 +90,17 @@ dependencies {
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }
+
+// Two instrumented tests drive the real MediaProjection capture end to end. On an emulator that capture
+// hands back frames whose every pixel is 0, so they fail on the display, not on the app. They skip
+// themselves on an emulator and always run on real hardware (see CaptureAvailability). This prints the
+// reason at the start of the test task so a green run is never read as "capture was tested".
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    doFirst {
+        println(
+            "CAPTURE GATE: CaptureReadTest and EngineRunTest skip themselves on an emulator only " +
+                "(emulator MediaProjection returns black frames). Reader logic is covered by " +
+                "ImportReadTest on real frames. On real hardware both run and must pass."
+        )
+    }
+}

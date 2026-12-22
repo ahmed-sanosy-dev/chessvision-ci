@@ -1593,3 +1593,22 @@ Run 50728190928, emulator image API 33 (`api-level: 33`), everything else unchan
 So the live-capture wall is not the API level of the emulator image. One image tried, as the parent ordered;
 no further emulator cycles on capture. Live capture needs a real device to be proven, and until then it is
 neither passed nor failed.
+
+## 22 Dec: the 1.5.0 APK came out of a red run
+
+Run 50917297200, the run the 1.5.0-arm64 release was built from, concluded **failure**: the instrumented
+suite failed in `CaptureReadTest.readsTheBoardItIsPointedAt` ("no board was read at all") and
+`EngineRunTest.stockfishAnalysesThePositionTheReaderRead` ("the reader produced no position to analyse").
+The build step and the script gates (contrast, board contrast, gate self-test) passed, which is why the
+release notes read as if everything was green. They were not.
+
+Both tests drive the real MediaProjection capture on the emulator, which hands back frames whose every
+pixel is 0. Every run since has failed the same way, for the same reason. A suite that is always red hides
+the next real failure, so those two now skip themselves **only on an emulator** (CaptureAvailability) and
+always run on real hardware, where a broken capture must fail. The skip prints
+"SKIPPED 2: emulator MediaProjection returns black frames; reader logic covered by ImportReadTest on real
+frames" so a green run cannot be read as "capture was tested".
+
+What ImportReadTest does cover on real frames: the shipping detector, `learnFromConfirmed`, and
+`BoardReader.readOutcome` on decoded images. What it does not cover: MediaProjection itself, the floating
+overlay, and the live pipeline glue between them.
