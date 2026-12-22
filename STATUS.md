@@ -21,7 +21,7 @@ a grid it cannot vouch for.
 
 ## State (18 Dec, 07:29) — v1.1.0 built: manual corners + correction + learning
 **The breakthrough:** on the target app's theme, with corners set by hand, the read goes
-**36/64 cold -> 63/64 after one "learn from tthe board" pass, FEN legal** (command:
+**36/64 cold -> 63/64 after one "learn from this board" pass, FEN legal** (command:
 `java -cp ... ProbeFrame`). That is the "works now, improves over time" path he asked for.
 
 **Shipped in 1.1.0 (versionCode 3):**
