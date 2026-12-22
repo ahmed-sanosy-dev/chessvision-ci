@@ -26,6 +26,11 @@ import org.junit.runner.RunWith
  * its own colours and the coordinates it draws inside the edge squares. That is the case that failed
  * in the field: the template bank matched the other app's pieces at only 0.56-0.80, and the
  * coordinates came back as white rooks. Nothing here is drawn by this project.
+ *
+ * The top 64 rows of every asset here are replaced with a flat colour. They held the phone's status bar:
+ * the clock, the battery, the signal and the notification icons of the device's owner. The repository is
+ * public, so those rows are not shipped and never were meant to be. The board, the app's own UI and the
+ * geometry the tests assert are untouched.
  */
 @RunWith(AndroidJUnit4::class)
 class RealAppReadTest {
