@@ -35,6 +35,8 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
     private val fenText = label(context.getString(R.string.overlay_no_board), 9f, 0xFF9AA7BC.toInt()).apply {
         typeface = Typeface.MONOSPACE
         maxLines = 2
+        // A FEN is Latin and must not be reordered inside an Arabic card.
+        textDirection = TEXT_DIRECTION_LTR
     }
     private val moveText = label("", 10f, 0xFF9AA7BC.toInt())
     private val evalBar = EvalBarView(context)
@@ -60,6 +62,11 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
             setStroke(dp(1f).toInt(), 0xFF2A3446.toInt())
         }
         setPadding(dp(12f).toInt(), dp(10f).toInt(), dp(12f).toInt(), dp(12f).toInt())
+        // The card is Arabic only, so its own layout direction is fixed rather than inherited: a service
+        // window does not get the application's forced locale, and without this the text column and the
+        // buttons stayed left-to-right while the words were Arabic. Measured on the emulator: "مفيش تحليل"
+        // sat on the right and "اضغط تحليل" on the left, in the same column.
+        layoutDirection = LAYOUT_DIRECTION_RTL
         layoutParams = LayoutParams(dp(200f).toInt(), LayoutParams.WRAP_CONTENT)
 
         addView(buildHeader())
@@ -194,6 +201,10 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         setTextColor(color)
         includeFontPadding = false
+        // One alignment for every line: start of the card, which under the RTL direction above is the right
+        // edge. FIRST_STRONG keeps a line that starts with Latin (a move, a score) reading the way it should.
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        textDirection = TEXT_DIRECTION_FIRST_STRONG
     }
 
     private fun pill(text: String, accent: Int): TextView = label(text, 11f, accent).apply {
