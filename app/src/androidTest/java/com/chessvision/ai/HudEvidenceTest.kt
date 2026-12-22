@@ -62,11 +62,13 @@ class HudEvidenceTest {
             fen.substringBefore(' '),
         )
 
+        // The same context the card is built from, so the expected label and the drawn label agree.
+        val arabicContext = appContext.withArabicLocale()
         lateinit var hud: OverlayHudView
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             // The same context the overlay service builds the card from, so the evidence shows the
             // Arabic card the user actually sees, not the device locale's version.
-            hud = OverlayHudView(appContext.withArabicLocale())
+            hud = OverlayHudView(arabicContext)
             hud.render(
                 training = true,
                 captureActive = true,
@@ -88,7 +90,7 @@ class HudEvidenceTest {
         }
 
         // The button the user asked about: the one labelled "تحليل". It must be enabled with a read board.
-        val analyze = findText(hud, appContext.getString(R.string.overlay_analyze))
+        val analyze = findText(hud, arabicContext.getString(R.string.overlay_analyze))
         assertNotNull("the card has no analyze button", analyze)
         assertTrue("the analyze button is disabled although a board was read", analyze!!.isEnabled)
         assertEquals("the button must be fully opaque when enabled", 1f, analyze.alpha, 0.01f)
