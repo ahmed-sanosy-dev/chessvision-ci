@@ -161,6 +161,56 @@ class RealAppReadTest {
         )
     }
 
+    /**
+     * The user's real first two minutes: show the app a starting position, let it learn that theme's pieces,
+     * then hand it a mid-game frame it has never seen and read the position off it.
+     *
+     * Before this test the suite only ever learned and read the same frame (ImportReadTest), so the step that
+     * carries the whole product - learn once, track the game after - was measured by hand and pinned nowhere.
+     * Both frames are board-only crops: the start position and a mid-game position from the same app.
+     *
+     * Measured on the JVM with the shipping detector, reader and learnFromConfirmed before this was written:
+     * learned 32 templates at agreement 1.00, then read the mid-game frame to the FEN pinned below, legal,
+     * 14 white and 14 black pieces, and the same FEN whether or not the start position was passed as the
+     * previous position.
+     */
+    @Test
+    fun learnsTheStartPositionThenReadsADifferentMidgameFrame() {
+        val start = assetImage("board_only_01.png")
+        val mid = assetImage("learn_mid_01.png")
+        val startBoard = com.chessvision.ai.core.chess.Board.fromFen(startFen)!!
+        val classifier = PieceClassifier(TemplateBank())
+
+        val startDetection = BoardDetector.detect(start)
+        assertNotNull("the detector found no board on the start crop", startDetection)
+        val taught = BoardReader.learnFromConfirmed(start, classifier, startDetection!!.quad, startBoard)
+        android.util.Log.i("CVREAL", "learned from the start crop: ok=${taught.first} agreement=${taught.second} bank=${classifier.bankSize()}")
+        assertTrue("learning from the start crop learned only ${taught.first} pieces", taught.first >= 30)
+        assertTrue("learning from the start crop agreed on only ${taught.second}", taught.second >= 0.99f)
+        assertTrue("only ${classifier.bankSize()} templates were learned", classifier.bankSize() >= 30)
+
+        val midDetection = BoardDetector.detect(mid)
+        assertNotNull("the detector found no board on the mid-game crop", midDetection)
+        val outcome = BoardReader.readOutcome(
+            mid, classifier, null, midDetection!!.quad, null, false, null,
+        )
+        val read = outcome.first
+        assertNotNull("no read on the mid-game crop after learning the start position: ${outcome.second}", read)
+        android.util.Log.i("CVREAL", "mid-game read ${read!!.board.fen} legal=${read.legal}")
+        assertTrue("the mid-game read after learning is not legal", read.legal)
+
+        val got = read.board.fen.substringBefore(' ')
+        val want = "r1b1kbnr/ppp2ppp/8/3Np3/2q1P3/P4N2/1P1P1PPP/R1BQK2R"
+        var correct = 0
+        val wantBoard = com.chessvision.ai.core.chess.Board.fromFen("$want w - - 0 1")
+        val gotBoard = com.chessvision.ai.core.chess.Board.fromFen("$got w - - 0 1")
+        if (wantBoard != null && gotBoard != null) {
+            for (i in 0 until 64) if (gotBoard.squares[i] == wantBoard.squares[i]) correct++
+        }
+        android.util.Log.i("CVREAL", "mid-game read correct=$correct/64 got=$got want=$want")
+        assertEquals("the mid-game read drifted from the pinned position ($correct of 64 correct)", want, got)
+    }
+
     private fun assetImage(name: String): LumaImage {
         val bitmap: Bitmap = context.assets.open(name).use { BitmapFactory.decodeStream(it) }
         val w = bitmap.width
