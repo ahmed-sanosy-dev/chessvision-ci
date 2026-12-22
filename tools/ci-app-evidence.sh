@@ -273,5 +273,13 @@ sleep 2
 timeout 90 adb pull /sdcard/demo.mp4 artifacts/run.mp4 || true
 # The floating card drawn with a board that was actually read, from HudEvidenceTest. It is a render of the
 # real card on the device, not a live capture: the emulator's MediaProjection delivers no picture.
+# Two ways, because the direct pull came back empty on the first run although the test wrote the file
+# (logcat: "hud evidence written to /storage/emulated/0/Android/data/com.chessvision.ai.debug/files/
+# hud-analyze-enabled.png"). The second reads it as the app's own uid, which owns that directory.
+adb shell ls -l /sdcard/Android/data/com.chessvision.ai.debug/files/ 2>&1 | head -5 || true
 timeout 30 adb pull /sdcard/Android/data/com.chessvision.ai.debug/files/hud-analyze-enabled.png artifacts/hud-analyze-enabled.png || true
+if [ ! -s artifacts/hud-analyze-enabled.png ]; then
+  timeout 30 adb exec-out run-as com.chessvision.ai.debug cat /sdcard/Android/data/com.chessvision.ai.debug/files/hud-analyze-enabled.png > artifacts/hud-analyze-enabled.png 2>/dev/null || true
+fi
+if [ -s artifacts/hud-analyze-enabled.png ]; then echo "hud evidence: $(wc -c < artifacts/hud-analyze-enabled.png) bytes"; else echo "hud evidence: MISSING"; fi
 timeout 30 adb exec-out screencap -p > artifacts/screen-4-after-recording.png || true
