@@ -278,7 +278,14 @@ timeout 90 adb pull /sdcard/demo.mp4 artifacts/run.mp4 || true
 # adb shell user cannot read /sdcard/Android/data/<package>/files ("cat: ... Permission denied", measured),
 # so it is read out with run-as, which runs as the app's own uid.
 rm -f artifacts/hud-analyze-enabled.png
-timeout 30 adb exec-out run-as com.chessvision.ai.debug cat files/hud-analyze-enabled.png > artifacts/hud-analyze-enabled.png 2>/dev/null || true
+# Three routes, each logged, because the first two each failed once: the direct pull on the app's own
+# directory is refused to the adb shell user on API 34, and run-as came back empty in run 50990613145.
+adb shell ls -l /sdcard/Download/hud-analyze-enabled.png 2>&1 | head -3 || true
+timeout 30 adb pull /sdcard/Download/hud-analyze-enabled.png artifacts/hud-analyze-enabled.png 2>&1 | tail -2 || true
+if ! (head -c 8 artifacts/hud-analyze-enabled.png 2>/dev/null | grep -q PNG); then
+  adb shell run-as com.chessvision.ai.debug ls -l files/ 2>&1 | head -5 || true
+  timeout 30 adb exec-out run-as com.chessvision.ai.debug cat files/hud-analyze-enabled.png > artifacts/hud-analyze-enabled.png 2>&1 || true
+fi
 if [ -s artifacts/hud-analyze-enabled.png ] && head -c 8 artifacts/hud-analyze-enabled.png | grep -q PNG; then
   echo "hud evidence: $(wc -c < artifacts/hud-analyze-enabled.png) bytes"
 else

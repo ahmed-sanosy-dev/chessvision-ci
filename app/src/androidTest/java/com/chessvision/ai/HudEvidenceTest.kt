@@ -101,10 +101,28 @@ class HudEvidenceTest {
         // The app's own internal files directory, not the shared one: on API 34 the adb shell user cannot
         // read /sdcard/Android/data/<package>/files, so a file there cannot be pulled out of the emulator
         // ("cat: ... Permission denied", measured). The internal one is reachable with `adb shell run-as`.
-        val dir = appContext.filesDir
-        val out = File(dir, "hud-analyze-enabled.png")
+        val out = File(appContext.filesDir, "hud-analyze-enabled.png")
         FileOutputStream(out).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         android.util.Log.i("CVHUD", "hud evidence written to ${out.absolutePath} (${bitmap.width}x${bitmap.height}) fen=$fen")
+        // Also into the shared Downloads collection. The adb shell user cannot read the app's own
+        // directories on API 34, and run-as is not reliable across adb versions; MediaStore is the one
+        // route that always ends somewhere adb can pull from.
+        val viaMediaStore = runCatching {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "hud-analyze-enabled.png")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download")
+            }
+            val uri = appContext.contentResolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values,
+            ) ?: return@runCatching null
+            appContext.contentResolver.openOutputStream(uri)?.use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            android.util.Log.i("CVHUD", "hud evidence also written to Downloads: $uri")
+            uri.toString()
+        }.getOrNull()
+        android.util.Log.i("CVHUD", "hud evidence media store: $viaMediaStore")
         assertTrue("the hud bitmap is empty", bitmap.width > 100 && bitmap.height > 40)
     }
 
