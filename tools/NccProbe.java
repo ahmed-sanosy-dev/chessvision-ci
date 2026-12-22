@@ -13,8 +13,8 @@ public class NccProbe {
     record Shot(String path, BoardQuad quad, String fen) {}
     public static void main(String[] a) throws Exception {
         Shot big = new Shot("/downloads/image-809e18e1.jpg", new BoardQuad(53f,223f,520f,223f,520f,690f,53f,690f), E4E5);
-        Shot f008 = new Shot("/downloads/ahmed-board-f008-dac43429.jpg", new BoardQuad(32f,138f,325f,138f,325f,430f,32f,430f), E4E5);
-        Shot f020 = new Shot("/downloads/ahmed-board-f020-b57472fc.jpg", new BoardQuad(32f,138f,325f,138f,325f,430f,32f,430f), MID);
+        Shot f008 = new Shot("/downloads/frame-f008-dac43429.jpg", new BoardQuad(32f,138f,325f,138f,325f,430f,32f,430f), E4E5);
+        Shot f020 = new Shot("/downloads/frame-f020-b57472fc.jpg", new BoardQuad(32f,138f,325f,138f,325f,430f,32f,430f), MID);
         teachThenRead(f008, f020);
         teachThenRead(f020, f008);
         teachThenRead(big, f008);

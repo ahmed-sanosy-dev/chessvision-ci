@@ -22,7 +22,7 @@ public class FrameStatsTest {
         check("A an all-zero frame reports one colour", black.getUniqueColours() == 1, "colours=" + black.getUniqueColours());
         check("A an all-zero frame reports mean 0", black.getMeanLuma() == 0f, "mean=" + black.getMeanLuma());
 
-        // B: a real frame from Ahmed's phone must not be called black.
+        // B: a real captured frame must not be called black.
         BufferedImage img = ImageIO.read(new File("/downloads/image-1c997e87.jpg"));
         int iw = img.getWidth(), ih = img.getHeight();
         int[] rgb = img.getRGB(0, 0, iw, ih, null, 0, iw);

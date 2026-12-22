@@ -20,9 +20,9 @@ public class Generalise {
         int learned = BoardReader.INSTANCE.learnTemplates(teach, teachQuad, Board.Companion.fromFen(START_E4E5), 0, learning, bank);
         System.out.println("learned " + learned + " templates from image-809e18e1; bank=" + bank.counts());
 
-        report("f008 (same theme, other frame)", "/downloads/ahmed-board-f008-dac43429.jpg",
+        report("f008 (same theme, other frame)", "/downloads/frame-f008-dac43429.jpg",
             new BoardQuad(32f, 138f, 325f, 138f, 325f, 430f, 32f, 430f), START_E4E5);
-        report("f020 (same theme, other position)", "/downloads/ahmed-board-f020-b57472fc.jpg",
+        report("f020 (same theme, other position)", "/downloads/frame-f020-b57472fc.jpg",
             new BoardQuad(32f, 138f, 325f, 138f, 325f, 430f, 32f, 430f), MID);
     }
 

@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Diagnostic only: what the shipping reader makes of Ahmed's own screenshot. */
-public class ProbeAhmed {
+/** Diagnostic only: what the shipping reader makes of a captured screenshot. */
+public class ProbeFrame {
 
     static final String PATH = "/downloads/image-809e18e1.jpg";
     // after 1.e4 e5, 32 pieces, e2/e7 empty
@@ -40,13 +40,13 @@ public class ProbeAhmed {
         PieceClassifier cls = new PieceClassifier(bank);
         RecognitionResult r = BoardReader.INSTANCE.read(image, cls, null, quad, null, false);
         report("COLD (no templates)", r, image, quad);
-        writeDebug("/downloads/debug-ahmed-cold.png", image, quad, r.getBoard(), Board.Companion.fromFen(EXPECTED));
+        writeDebug("/downloads/debug-frame-cold.png", image, quad, r.getBoard(), Board.Companion.fromFen(EXPECTED));
 
         int learned = BoardReader.INSTANCE.learnTemplates(image, quad, Board.Companion.fromFen(EXPECTED), r.getRotation(), cls, bank);
         System.out.println("learned templates: " + learned + " bank=" + bank.counts());
         RecognitionResult r2 = BoardReader.INSTANCE.read(image, new PieceClassifier(bank), null, quad, null, false);
         report("AFTER LEARNING THIS BOARD'S THEME", r2, image, quad);
-        writeDebug("/downloads/debug-ahmed-learned.png", image, quad, r2.getBoard(), Board.Companion.fromFen(EXPECTED));
+        writeDebug("/downloads/debug-frame-learned.png", image, quad, r2.getBoard(), Board.Companion.fromFen(EXPECTED));
     }
 
     static void report(String label, RecognitionResult r, LumaImage image, BoardQuad quad) {

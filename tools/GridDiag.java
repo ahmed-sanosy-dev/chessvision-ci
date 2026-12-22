@@ -36,7 +36,7 @@ public class GridDiag {
             "/downloads/image-dc7258c9.jpg",
             "/downloads/image-88f05da8.jpg",
             "/downloads/image-bf359cea.jpg",
-            "/downloads/ahmed-board-f008-dac43429.jpg",
+            "/downloads/frame-f008-dac43429.jpg",
         };
         for (String p : paths) {
             BufferedImage img = ImageIO.read(new File(p));

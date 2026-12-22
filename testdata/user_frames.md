@@ -1,4 +1,4 @@
-# Ground truth for the user's own frames
+# Ground truth for the target-app frames
 
 Hand-labelled square by square from the images themselves (the board crop at 2x, read visually), before
 any code was written against them. Every number reported for these frames is compared to this file.
@@ -25,6 +25,6 @@ Side to move is not visible in any of the three screenshots, so every FEN above 
 depends on side to move must not be scored against these frames.
 
 These three frames are the **report set**. Tuning happens on other material: the emulator fixtures
-(`app/src/androidTest/assets/real_app_start.png`, `real_app_e4.png`), the perturbed copies of them
+(`app/src/androidTest/assets/app_start_01.png`, `app_e4_01.png`), the perturbed copies of them
 (shift 2/4/6 px, scale +2/+4 %), and synthetic boards. A change is only reported here after it was
 picked on the tuning material.

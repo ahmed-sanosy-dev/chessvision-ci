@@ -28,15 +28,15 @@ public class Gate {
 
     public static void main(String[] a) throws Exception {
         List<Shot> shots = new ArrayList<>(List.of(
-            new Shot("ahmed-576 (grey app, his screenshot)", "/downloads/image-809e18e1.jpg", AFTER_E4E5, true),
+            new Shot("frame-576 (grey app, a captured screenshot)", "/downloads/image-809e18e1.jpg", AFTER_E4E5, true),
             new Shot("lichess start fullscreen", "/downloads/image-dc7258c9.jpg", START, true),
             new Shot("lichess start PiP window", "/downloads/image-88f05da8.jpg", START, true),
             new Shot("lichess endgame + highlights", "/downloads/image-bf359cea.jpg", ENDGAME, true),
-            new Shot("video f008 (grey app)", "/downloads/ahmed-board-f008-dac43429.jpg", AFTER_E4E5, true)
+            new Shot("video f008 (grey app)", "/downloads/frame-f008-dac43429.jpg", AFTER_E4E5, true)
         ));
         for (Shot s : shots) run(s, null);
         // gate item 3: manual corners must work when automatic detection fails
-        run(new Shot("ahmed-576 with MANUAL CORNERS", "/downloads/image-809e18e1.jpg", AFTER_E4E5, true),
+        run(new Shot("frame-576 with MANUAL CORNERS", "/downloads/image-809e18e1.jpg", AFTER_E4E5, true),
             new BoardQuad(53f, 223f, 520f, 223f, 520f, 690f, 53f, 690f));
     }
 

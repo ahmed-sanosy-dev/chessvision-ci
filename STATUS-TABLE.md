@@ -5,7 +5,7 @@ P0-1 (NCC sensitive to grid offset and scale) — ✅ measured.
   Measured with tools/ShiftLearn on v2_100: shift 0 learns 32 templates at agreement 1.000 and reads 64/64;
   a 25% shift (18 px) and a 50% shift (36 px) are both refused at learn time. The 25% case used to learn 32 at
   1.000 and then read 57/64.
-  The lattice fit cannot be the judge: its phase locked a whole cell away (0.99 cell on real_app_start.png,
+  The lattice fit cannot be the judge: its phase locked a whole cell away (0.99 cell on app_start_01.png,
   which reads correctly). The phase is now tied to the quad, so that slip cannot happen.
 
 P0-2 (manual corners, no correction or verification) — ✅ measured.
@@ -22,7 +22,7 @@ P0-3 (learning from the start position is fragile) — ✅ measured.
   L-D-C-H (hue added after a measured collision: flat and grey both keyed L22-D16-C15 before). A refused learn
   says why: "the corners do not sit on the board's grid" or "this theme already has templates that read this
   board better (N% against M%)".
-  Measured: real_app_start.png reads rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR, legal, grid confirmed; the
+  Measured: app_start_01.png reads rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR, legal, grid confirmed; the
   flat, grey and brown start screens each learn 32 at agreement 1.000 and read 64/64 after being taught.
 
 P0-4 (two TemplateBank instances) — ✅ by code: one `val` bank, replaceWith() for loads, the processor reads

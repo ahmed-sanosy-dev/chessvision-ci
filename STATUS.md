@@ -20,9 +20,9 @@ Also in 1.2.0: `GridLines.find(..., strict=false)` for measurement tools only; t
 a grid it cannot vouch for.
 
 ## State (18 Dec, 07:29) — v1.1.0 built: manual corners + correction + learning
-**The breakthrough:** on Ahmed's own theme, with corners set by hand, the read goes
-**36/64 cold -> 63/64 after one "learn from this board" pass, FEN legal** (command:
-`java -cp ... ProbeAhmed`). That is the "works now, improves over time" path he asked for.
+**The breakthrough:** on the target app's theme, with corners set by hand, the read goes
+**36/64 cold -> 63/64 after one "learn from tthe board" pass, FEN legal** (command:
+`java -cp ... ProbeFrame`). That is the "works now, improves over time" path he asked for.
 
 **Shipped in 1.1.0 (versionCode 3):**
 - **Calibrate screen** (nav: "Corners"): shows the newest frame, user taps four corners, saves them;
@@ -62,7 +62,7 @@ legal so analysis runs - PASS (`tools/CorrectionTest.java`); (3) teaching improv
 | occupancy-split (ink threshold + type) | 258/640 | 40 | 48 |
 | cosine on L2-normalised mask | 28/640 | 4 | 6 |
 
-**Conclusion: this route does not reach 50/64 on both of Ahmed's frames.** Best is 40 and 48 (the
+**Conclusion: this route does not reach 50/64 on both of the target-app frames.** Best is 40 and 48 (the
 shipping code does 34 and 39, so the mask-centroid would be a real ~+6..9 gain, but still short).
 The reason is measurable: the ink mask depends on piece position and size inside the cell, which
 change with theme, screen scale and piece style; bbox normalisation destroys the size cue that
@@ -75,7 +75,7 @@ shifted ~2px right, suggesting a half-cell sampling offset), then the overlay co
 user can calibrate over another app instead of inside ours.
 
 ## State (17 Dec, 22:47) — vision rework in progress, GATE NOT MET
-Ahmed installed 1.0.1 on his phone and the reader failed on his board. Root causes measured, work started:
+A 1.0.1 device install and the reader failed on the board. Root causes measured, work started:
 
 **Done in code (compiles, not yet shipped):**
 - `core/vision/GridLines.kt` (new): the grid is now built from the board's own lines, not from
@@ -90,7 +90,7 @@ Ahmed installed 1.0.1 on his phone and the reader failed on his board. Root caus
   fails the evenness/squareness check and says why (`RecognitionResult.gridOk/gridReason`).
 
 **Measured now (command: `java -cp ... Gate`):** 4 of 9 images find a grid. Correct squares out of 64:
-ahmed-576 30 (was 17), grey "Your turn" - , PiP 32, video f008 29, lichess fullscreen/endgame still
+frame-576 30 (was 17), grey "Your turn" - , PiP 32, video f008 29, lichess fullscreen/endgame still
 rejected by the grid check. **None passes the 60/64 gate.**
 
 **The next blocker is the classifier, not the grid.** With a grid accepted, the error breakdown is
@@ -116,7 +116,7 @@ Two concrete bugs found by the probe, to fix next:
    keep a best guess rather than silently emptying the square.
 
 **Hypotheses tested and REJECTED (numbers from Gate, don't retry these):**
-- *Square colour by grid parity with a global "least total ink" flip test*: ahmed 29 -> 23,
+- *Square colour by grid parity with a global "least total ink" flip test*: frame 29 -> 23,
   video 29 -> 23, invented pieces 3 -> 11. The flip test picks the wrong assignment because pieces
   are not a minority on a full board (32 of 64 squares hold one).
 - *Silhouette always returns its best guess instead of null*: type errors 0 -> 7..12 and the total
@@ -254,7 +254,7 @@ New: `tools/make_templates.py` builds `app/src/main/assets/synthetic_templates.b
 taught. Neutral so far (33.3 vs 35.8 mean correct) because the grid is still shifted; it can only
 pay off after the phase fix.
 
-CI: private repo `ahmed-sanosy-dev/chessvision-ci`, workflow `.github/workflows/emulator.yml`
+CI: private repo `frame-sanosy-dev/chessvision-ci`, workflow `.github/workflows/emulator.yml`
 (x86_64 API 34 emulator with KVM, BoardLab test app + instrumented tests). Run 50519917566: build
 step green, emulator step running. `ci/emulator.yml.template` is the editable copy (the access token
 used for CI has no `workflow` scope, so workflow edits go through the GitHub web UI).
@@ -575,7 +575,7 @@ still need the user's device.
 
 ## 2026-12-20 11:25 - reading a real app's board: learn the pieces from the initial position
 
-The user ran the APK on his phone against a real chess app. Live showed an empty FEN and "analysis off
+The user ran the APK on the device against a real chess app. Live showed an empty FEN and "analysis off
 during capture"; review showed `r4p2/1rp5/7N/NR6/...` with zero kings.
 
 Reproduced without the phone by cropping the board out of his screenshot, scaling it to a 1080-wide
@@ -635,7 +635,7 @@ score a frame whose mean brightness is below 40, waiting for a real frame instea
 
 Run 50616189462 (ad5a56b): the capture test read all three positions exactly - initial, mid-game and
 1.e4 e5 2.Nf3 Nc6, 64/64 each - and the engine returned Ng5 at depth 16. The run still failed, on
-`RealAppReadTest`: `FileNotFoundException: real_app_start.png`. Assets bundled with the androidTest APK
+`RealAppReadTest`: `FileNotFoundException: app_start_01.png`. Assets bundled with the androidTest APK
 belong to the instrumentation's context, not the app under test's, so the test now reads them from
 `InstrumentationRegistry.getInstrumentation().context`.
 
@@ -894,7 +894,7 @@ Measured, JVM harness, `ReadOne` on `v2_100` (`cv.snapCorners=2`):
 | 13,394,574 (+12 px) | refused, not a board | **62/64**, same read as the exact quad |
 | 51,426,472 (wrong board's quad) | refused, not a board | refused, not a board |
 
-No regression on the other material: `real_app_start` and `real_app_e4` read exactly as before, `v2_40`
+No regression on the other material: `app_start_01` and `app_e4_01` read exactly as before, `v2_40`
 still refused (e6 pawn colour), `v2_130` refused but closer (Black has 2 kings, was 5). The held-out
 P0-1 perturbations are unchanged, and scale +4 % is now refused by the board check instead of producing
 0 kings.
@@ -921,7 +921,7 @@ a cell whose patch std is below 18 % of the board's square-to-square contrast is
 | `v2_130` | 57/64, refused (Black has 2 kings) | **63/64**, legal FEN published |
 | `v2_100` | 62/64, legal | 62/64, legal (unchanged) |
 | `v2_40` | 63/64 pre-gate, refused (9 white pawns) | 63/64 pre-gate, refused (unchanged) |
-| `real_app_start` / `real_app_e4` | exact | exact (unchanged) |
+| `app_start_01` / `app_e4_01` | exact | exact (unchanged) |
 
 Legal-FEN rate on the user's three frames: **1 of 3 -> 2 of 3**. Squares correct across the three:
 188 of 192.
@@ -972,7 +972,7 @@ Planned approach, to be measured against `testdata/user_frames.md`:
 
 Acceptance, before anything is reported as improved:
 - `v2_40`, `v2_100`, `v2_130` at 64/64 (today 63, 62, 63) and 3 of 3 legal FENs (today 2 of 3).
-- No regression on `real_app_start` / `real_app_e4` (exact today) and on the held-out perturbations
+- No regression on `app_start_01` / `app_e4_01` (exact today) and on the held-out perturbations
   (shift 2/4/6 px, scale +2/+4 %).
 - At least two further piece sets/themes read correctly, which do not exist in the tree yet and must be
   produced before the claim is made.
@@ -988,7 +988,7 @@ square over the white threshold.
 | `v2_40` | 63/64, refused (9 white pawns) | **64/64, legal FEN published** |
 | `v2_100` | 62/64, legal | 62/64, legal (unchanged) |
 | `v2_130` | 63/64, legal | 62/64, legal (c1 bishop colour flips) |
-| `real_app_start` / `real_app_e4` | exact | exact (unchanged) |
+| `app_start_01` / `app_e4_01` | exact | exact (unchanged) |
 
 **Legal-FEN rate on the user's three frames: 2 of 3 -> 3 of 3.** Squares: 188 of 192 (unchanged total;
 the frame that was refused now scores perfectly and one square moved from v2_130 to v2_40).
@@ -1031,7 +1031,7 @@ of the synthetic bank, and every feature measured so far ranks the queen higher.
 
 ## 20 December - learning from the start-position frame: the theme does not match (measured)
 
-Frame `s_6` (start position, from the user's video, corners on the board frame as he placed them) was
+Frame `s_6` (start position, from a captured frame, corners on the board frame as he placed them) was
 measured: the white frame runs x 49-53 to 522-526 and y 218-222 to 692-696, so the squares are the
 rectangle **x 54, y 223, side 467** - i.e. the frame is 8-9 px outside the grid, which is the corner
 error the report describes.
@@ -1085,7 +1085,7 @@ Two attempts to make the learned templates transfer better were measured and rev
 - subtracting the square colour from the patch (background-free templates): no change in the table;
 - cropping the piece to its bounding box before matching (scale-free templates): the match scores for
   white pieces rose from 0.17-0.44 to 0.36-0.84, but the table did not improve and it **broke
-  `real_app_e4`**, which had read exactly before. Reverted; the fixtures read exactly again.
+  `app_e4_01`**, which had read exactly before. Reverted; the fixtures read exactly again.
 
 The detector finds the board on themes 2 and 3 and reports `no board` on theme 1 (and on the video's own
 start frame), which is why theme 1 needs hand-placed corners.
@@ -1103,14 +1103,14 @@ Measured, JVM harness (`ChainRead`):
 
 | case | result |
 |---|---|
-| fixtures: `real_app_start` -> `real_app_e4` (a real e2e4) | accepted, both exact |
+| fixtures: `app_start_01` -> `app_e4_01` (a real e2e4) | accepted, both exact |
 | `v2_40` with its own true position as previous | **64/64** |
 | `v2_130` with its own true position as previous | **64/64** (h1 rook fixed by inheritance) |
 | `v2_100` with its own true position as previous | still refused (repair does not reach a legal move) |
 | `v2_40` -> `v2_100` as a chain | refused: not one legal move apart |
 
 Two versions were measured before this one: inheriting on every uncertain cell unconditionally broke
-`real_app_e4` (a real move has a low-confidence cell), so the repair only runs when the frame is not
+`app_e4_01` (a real move has a low-confidence cell), so the repair only runs when the frame is not
 already reachable.
 
 **The three measurement frames are not a sequence.** `v2_40` is a grey board, `v2_100` a brown board and
@@ -1132,7 +1132,7 @@ source of truth for each setting.
 | R-3 | `toLuma`'s integer `width / maxWidth` became a ceiling: a 1080 px frame with a 640 px target now steps by 2 instead of 1 | code check; the downscale now happens |
 | R-5 | A `go` sent while the previous search has not yet produced its `bestmove` is queued and sent afterwards, and the superseded search's `bestmove` is not reported. `stop` is sent once, and only while a search is in flight | code check; the queue is cleared on every `bestmove` |
 
-Reader regression check after all of the above (JVM harness): `real_app_start` and `real_app_e4` exact,
+Reader regression check after all of the above (JVM harness): `app_start_01` and `app_e4_01` exact,
 `v2_40` 64/64, `v2_100` 62/64, `v2_130` 62/64 - unchanged.
 
 Not done in this pass: Arabic localisation (U-8) and the RTL/layout fixes (U-5, U-6), the overlay capture
@@ -1245,7 +1245,7 @@ Measured, learned from the theme's own start screenshot:
 | 0060 | refused, check/wrong turn | refused, check/wrong turn |
 | 0110 | refused, 2 kings | refused, 0 kings |
 | 0162 | **63/64** | refused, 0 kings |
-| `real_app_e4` | exact | **refused, Black has 3 kings** |
+| `app_e4_01` | exact | **refused, Black has 3 kings** |
 
 So the descriptor does not separate these pieces either, and letting it overrule the matcher made both a
 readable frame and a fixture worse. Reverted; the tree is back at the measured baseline (four ground-truth

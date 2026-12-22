@@ -262,12 +262,12 @@ object BoardReader {
             return null to "the corners are not on the board's grid"
         }
         // The lattice fit is used only to confirm, never to judge. Its phase is wrong by a whole cell on real
-        // boards: measured on real_app_start.png, a frame the detector reads correctly, the fit sits 0.99 cell
+        // boards: measured on app_start_01.png, a frame the detector reads correctly, the fit sits 0.99 cell
         // from the detector's quad, and on the grey start screen it sits 1.02 cell from corners that read
         // 64/64. So a disagreement means "unconfirmed", not "wrong corners".
         val fit = GridLines.find(image, snapped, strict = false).fit
         // The lattice is periodic by one cell, so a free search can lock onto a lattice a whole cell away and
-        // report a one-cell shift (measured: 0.99 cell on real_app_start.png, 1.02 cell on the grey start
+        // report a one-cell shift (measured: 0.99 cell on app_start_01.png, 1.02 cell on the grey start
         // screen whose corners read 64/64). The phase is therefore tied to the quad: the fitted lattice is
         // moved by whole cells until it sits nearest the placed corners, which is the same grid the board has.
         val alignedFit = fit?.let {

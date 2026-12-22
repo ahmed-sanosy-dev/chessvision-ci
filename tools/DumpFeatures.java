@@ -22,8 +22,8 @@ public class DumpFeatures {
             new Shot("/downloads/image-5365b193.jpg", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
             new Shot("/downloads/image-ccd84fd3.jpg", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
             new Shot("/downloads/image-0db38624.jpg", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
-            new Shot("/downloads/ahmed-board-f008-dac43429.jpg", "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"),
-            new Shot("/downloads/ahmed-board-f020-b57472fc.jpg", "r1bqkb1r/ppp2ppp/2n5/3pp3/2P5/3P1N2/PP2BKPP/RNBQ3R w kq - 0 1")
+            new Shot("/downloads/frame-f008-dac43429.jpg", "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"),
+            new Shot("/downloads/frame-f020-b57472fc.jpg", "r1bqkb1r/ppp2ppp/2n5/3pp3/2P5/3P1N2/PP2BKPP/RNBQ3R w kq - 0 1")
         );
         PrintWriter out = new PrintWriter(new FileWriter("/downloads/features.csv"));
         StringBuilder head = new StringBuilder("image,square,label");

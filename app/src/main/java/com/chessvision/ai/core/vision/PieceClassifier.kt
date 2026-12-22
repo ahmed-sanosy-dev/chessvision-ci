@@ -522,7 +522,7 @@ class PieceClassifier(private val bank: TemplateBank) {
             }
             // A square the other app is highlighting (the last move's from and to squares) is not one of
             // the board's two colours, and the wash over it costs the piece a few points of match: measured
-            // on Ahmed's mid-game frame, the black queen on a highlighted c4 came back at 0.746 against a
+            // on a mid-game frame from the target app, the black queen on a highlighted c4 came back at 0.746 against a
             // 0.80 threshold and the square read as empty, silently. On a highlighted square the match is
             // accepted a little lower and always marked for review, so the user sees the square instead of
             // the app quietly dropping a piece.
