@@ -35,8 +35,10 @@ class OverlayHudView(context: Context) : LinearLayout(context) {
     private val fenText = label(context.getString(R.string.overlay_no_board), 9f, 0xFF9AA7BC.toInt()).apply {
         typeface = Typeface.MONOSPACE
         maxLines = 2
-        // A FEN is Latin and must not be reordered inside an Arabic card.
+        // A FEN is Latin and must not be reordered inside an Arabic card, but it still sits on the same
+        // edge as every other line: END under the card's RTL direction is the right edge.
         textDirection = TEXT_DIRECTION_LTR
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
     }
     private val moveText = label("", 10f, 0xFF9AA7BC.toInt())
     private val evalBar = EvalBarView(context)
