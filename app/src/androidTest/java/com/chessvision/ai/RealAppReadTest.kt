@@ -122,6 +122,31 @@ class RealAppReadTest {
         )
     }
 
+    /**
+     * A board that fills the frame, with no page around it.
+     *
+     * A screenshot cropped to the board, or a fullscreen chess app whose board runs edge to edge, has no border
+     * step for the coarse pass to score, and the search used to settle on a small window inside the board and
+     * then report no board at all (measured: a 475x474 crop of a real board, "NO DETECTION"). The frame is now
+     * accepted as the board itself when it is near-square and every cell alternates.
+     */
+    @Test
+    fun findsABoardThatFillsTheFrame() {
+        val luma = assetImage("board_only_01.png")
+        val detection = BoardDetector.detect(luma)
+        assertNotNull("the detector found no board in a frame that is all board", detection)
+        val quad = detection!!.quad
+        android.util.Log.i("CVREAL", "fill-frame quad ${quad.x0},${quad.y0} side ${quad.sideEstimate}")
+        // It must be the frame, not a window inside it: the board fills this image.
+        assertTrue(
+            "the detected board covers only ${(quad.sideEstimate / luma.width * 100).toInt()}% of the frame",
+            quad.sideEstimate > luma.width * 0.97f,
+        )
+        val read = BoardReader.read(luma, PieceClassifier(TemplateBank()), null, quad, null, false)
+        assertNotNull("no read on a frame that is all board", read)
+        assertTrue("the read of a frame that is all board must be legal", read!!.legal)
+    }
+
     private fun assetImage(name: String): LumaImage {
         val bitmap: Bitmap = context.assets.open(name).use { BitmapFactory.decodeStream(it) }
         val w = bitmap.width

@@ -77,6 +77,11 @@ object BoardDetector {
     private const val WORK_MAX_SIDE = 900
 
     fun detect(image: LumaImage): BoardDetection? {
+        // A board that fills the frame has no page around it, so the coarse pass has no border step to score
+        // and it prefers a small window inside the board instead (measured: a 475x474 crop of a real board came
+        // back "NO DETECTION" while the same board inside its screenshot read 64/64). A near-square frame whose
+        // whole area passes the board check is that board.
+        fillFrameBoard(image)?.let { return it }
         val factor = max(1, max(image.width, image.height) / WORK_MAX_SIDE)
         val work = image.downscale(factor)
         val coarse = coarseSearch(work) ?: return null
@@ -105,6 +110,29 @@ object BoardDetector {
         val (light, dark) = cellColours(image, quad)
         if (abs(light - dark) < 12f) return null
         return BoardDetection(quad, coarse.score, light, dark)
+    }
+
+    /**
+     * The whole image as the board, when the frame is near-square and every cell of it alternates.
+     *
+     * Guarded hard: the aspect ratio has to be close to square and the parity has to hold on 90% of the cells,
+     * so a screenshot with any furniture around the board falls through to the normal search.
+     */
+    private fun fillFrameBoard(image: LumaImage): BoardDetection? {
+        val aspect = image.width.toFloat() / image.height.toFloat()
+        if (aspect < 0.88f || aspect > 1.14f) return null
+        val inset = 0.5f
+        val quad = BoardQuad(
+            inset, inset,
+            image.width - inset, inset,
+            image.width - inset, image.height - inset,
+            inset, image.height - inset,
+        )
+        val check = checkBoard(image, quad)
+        if (!check.ok || check.consistency < 0.90f) return null
+        val (light, dark) = cellColours(image, quad)
+        if (abs(light - dark) < 12f) return null
+        return BoardDetection(quad, 1f, light, dark)
     }
 
     private fun coarseSearch(image: LumaImage): BoardDetection? {
@@ -501,7 +529,7 @@ object BoardDetector {
         val y0 = ay
         val x1 = ax + 8 * bx
         val y1 = ay + 8 * by
-        if (x0 < 1f || y0 < 1f || x1 >= image.width - 1 || y1 >= image.height - 1) return null
+        if (x0 < -1f || y0 < -1f || x1 > image.width + 1f || y1 > image.height + 1f) return null
         return BoardQuad(x0, y0, x1, y0, x1, y1, x0, y1)
     }
 
@@ -638,7 +666,11 @@ object BoardDetector {
         if (cellY < guess * 0.78f || cellY > guess * 1.28f) return null
         val x1 = x0 + 8 * cellX
         val y1 = y0 + 8 * cellY
-        if (x0 < 1f || y0 < 1f || x1 >= image.width - 1 || y1 >= image.height - 1) return null
+        // A board can fill the frame: a screenshot cropped to the board, or a fullscreen chess app whose board
+        // runs edge to edge. Rejecting anything within a pixel of the border left those frames with no board at
+        // all (measured: a 475x474 crop of a real board, "NO DETECTION"). The samplers clamp at the edge, so a
+        // grid that reaches it is readable; what must not happen is a grid that runs off it.
+        if (x0 < -1f || y0 < -1f || x1 > image.width + 1f || y1 > image.height + 1f) return null
         return BoardQuad(x0, y0, x1, y0, x1, y1, x0, y1)
     }
 
