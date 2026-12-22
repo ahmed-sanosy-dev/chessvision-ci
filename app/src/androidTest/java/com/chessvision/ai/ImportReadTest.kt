@@ -27,8 +27,8 @@ class ImportReadTest {
     fun readsARealFrameDecodedOnTheDevice() {
         val app = ApplicationProvider.getApplicationContext<ChessVisionApp>()
         val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        val file = java.io.File(app.cacheDir, "frame_v2_100.png")
-        instrumentation.context.assets.open("frame_v2_100.png").use { input ->
+        val file = java.io.File(app.cacheDir, "app_arrows_off_01.png")
+        instrumentation.context.assets.open("app_arrows_off_01.png").use { input ->
             file.outputStream().use { output -> input.copyTo(output) }
         }
         val bitmap = BitmapFactory.decodeFile(file.absolutePath)
@@ -79,8 +79,8 @@ class ImportReadTest {
         // P0-6, the same board with the arrow layer drawn on it. The overlay is part of what the screen
         // capture sees, so the fix hides the layer for the captured frame instead of reading around it. This
         // measures what the layer does to the read: the clean frame above is the "layer hidden" case.
-        val overlayFile = java.io.File(app.cacheDir, "frame_v2_100_overlay.png")
-        instrumentation.context.assets.open("frame_v2_100_overlay.png").use { input ->
+        val overlayFile = java.io.File(app.cacheDir, "app_arrows_on_01.png")
+        instrumentation.context.assets.open("app_arrows_on_01.png").use { input ->
             overlayFile.outputStream().use { output -> input.copyTo(output) }
         }
         val overlayBitmap = BitmapFactory.decodeFile(overlayFile.absolutePath)

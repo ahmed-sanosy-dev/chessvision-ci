@@ -143,7 +143,7 @@ if launch_app; then
   # landed), so the debug build accepts the picture path directly; the read is the shipping reader on the
   # same real device frame the JVM harnesses use.
   FRAME_DIR=/sdcard/Android/data/com.chessvision.ai.debug/files
-  adb push app/src/androidTest/assets/real_device_start.jpg "$FRAME_DIR/import_frame.jpg" >/dev/null 2>&1 || true
+  adb push app/src/androidTest/assets/field_start_02.jpg "$FRAME_DIR/import_frame.jpg" >/dev/null 2>&1 || true
   adb shell am force-stop com.chessvision.ai.debug || true
   sleep 2
   adb shell am start -n com.chessvision.ai.debug/com.chessvision.ai.MainActivity \
@@ -229,7 +229,7 @@ if launch_app; then
   sleep 3
   # The emulator's projection delivers blank frames, so there is no captured frame to drag the rectangle on;
   # import a real board image instead, which is the same screen and the same code path a user takes.
-  adb push app/src/androidTest/assets/real_device_start.jpg /sdcard/Pictures/board.jpg >/dev/null 2>&1 || true
+  adb push app/src/androidTest/assets/field_start_02.jpg /sdcard/Pictures/board.jpg >/dev/null 2>&1 || true
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/board.jpg >/dev/null 2>&1 || true
   tap_text "استيراد صورة" || true
   sleep 4

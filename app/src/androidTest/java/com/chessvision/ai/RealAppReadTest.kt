@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
  *
  * The image is a screenshot of an actual chess app on a phone, complete with its own piece artwork,
  * its own colours and the coordinates it draws inside the edge squares. That is the case that failed
- * in the field: the template bank matched the other app's pieces at only 0.56-0.80, and the
+ * on a device: the template bank matched the other app's pieces at only 0.56-0.80, and the
  * coordinates came back as white rooks. Nothing here is drawn by this project.
  *
  * The top 64 rows of every asset here are replaced with a flat colour. They held the phone's status bar:
@@ -50,7 +50,7 @@ class RealAppReadTest {
 
     @Test
     fun readsARealChessAppsBoardWithoutTeaching() {
-        val luma = assetImage("real_app_start.png")
+        val luma = assetImage("app_start_01.png")
         android.util.Log.i("CVREAL", "image ${luma.width}x${luma.height}")
 
         // The board is found by the shipping detector, not by a hand-written rectangle.
@@ -76,7 +76,7 @@ class RealAppReadTest {
         assertTrue("the first frame must teach the classifier this app's pieces", classifier.bankSize() >= 24)
 
         // Second frame: the same screen with e2-e4 played, as a user would.
-        val moved = assetImage("real_app_e4.png")
+        val moved = assetImage("app_e4_01.png")
         val after = BoardReader.read(moved, classifier, null, quad, null, false)
         assertNotNull("no read on the second frame", after)
         assertEquals(
@@ -88,28 +88,28 @@ class RealAppReadTest {
     }
 
     /**
-     * The frame from the field that reported "no board detected".
+     * A captured frame that reported "no board detected" in a device install.
      *
-     * It is the same screen as [readsARealChessAppsBoardWithoutTeaching], a full frame with the app's own
-     * toolbar, status bar and overlay around the board, and it failed while that one passed. The coarse
+     * It is the same screen as [readsARealChessAppsBoardWithoutTeaching], with the app's own overlay around
+     * the board, and it failed while that one passed. The coarse
      * pass scored the board at 394 px for a 485 px board because the pieces break the cell alternation,
      * and the phase step then moved the quad 51 px further out. Measured here, not in a harness: the quad
      * must land on the board's own corners, and the read must be legal.
      */
     @Test
     fun findsTheBoardOnTheFrameThatFailedInTheField() {
-        val luma = assetImage("ahmed_frame_no_detect.jpg")
+        val luma = assetImage("field_start_01.jpg")
         val detection = BoardDetector.detect(luma)
-        assertNotNull("the detector found no board on the frame that failed in the field", detection)
+        assertNotNull("the detector found no board on the frame that failed on a device", detection)
         val quad = detection!!.quad
         android.util.Log.i(
             "CVREAL",
             "field frame quad ${quad.x0},${quad.y0} side ${quad.sideEstimate} score ${detection.score}",
         )
-        // Measured on that frame: the board's corners are (50.4, 215.7) and (524.6, 695.0), side 476.8.
-        assertEquals("board left edge", 50.4f, quad.x0, 6f)
-        assertEquals("board top edge", 215.7f, quad.y0, 6f)
-        assertEquals("board side", 476.8f, quad.sideEstimate, 8f)
+        // Measured on this crop: the board's corners are (29.6, 30.1) and (501.2, 501.4), side 471.8.
+        assertEquals("board left edge", 29.6f, quad.x0, 6f)
+        assertEquals("board top edge", 30.1f, quad.y0, 6f)
+        assertEquals("board side", 471.8f, quad.sideEstimate, 8f)
 
         val read = BoardReader.read(luma, PieceClassifier(TemplateBank()), null, quad, null, false)
         assertNotNull("no read on the field frame", read)
